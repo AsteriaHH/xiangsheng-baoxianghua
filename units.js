@@ -77,10 +77,10 @@ function tidyFlowers(options){
  };
  for(const o of allParts){
   if(isCenter(o.k)){rootMap.set(o.id,o);continue}
-  const g=baseGeo.get(o.id),mid=[(g.start[0]+o.b[0])/2,(g.start[1]+o.b[1])/2];
+  const g=baseGeo.get(o.id),mid=[(g.start[0]+g.end[0])/2,(g.start[1]+g.end[1])/2];
   let h;
   if(o.a.length===3){
-   const id=o.a[0];if(!links.has(id))links.set(id,[]);links.get(id).push(o);h=rootMap.get(id)
+   for(const [id] of supports(o)){if(!links.has(id))links.set(id,[]);links.get(id).push(o)}h=rootMap.get(o.a[0])
   }else{
    if(o.unitId)h=hearts.find(v=>v.unitId===o.unitId);
    if(!h)for(const q of hearts)if(!h||dist(q.a,mid)<dist(h.a,mid))h=q
@@ -89,7 +89,7 @@ function tidyFlowers(options){
  }
  const seed=current(),focus=rootMap.get(seed?.id);
  for(const o of allParts){
-  if(isCenter(o.k))continue;
+  if(isCenter(o.k)||isPort(o.b))continue;
   const h=rootMap.get(o.id),g=baseGeo.get(o.id);
   if(options.scope===0&&o.group!==seed?.group)continue;
   if(options.scope===1&&(!seed||seed.k!==o.k||unitOf(o)!==unitOf(seed)))continue;
@@ -110,6 +110,7 @@ function tidyFlowers(options){
   return list
  }
  function family(o){
+  if(allParts.some(p=>isPort(p.b)))return allParts;
   const up=[];let parent=o;
   while(parent.a.length===3){parent=byId.get(parent.a[0]);up.unshift(parent)}
   const list=[o];for(const q of list)if(links.has(q.id))list.push(...links.get(q.id));
@@ -139,7 +140,7 @@ function tidyFlowers(options){
    const choices=[];
    for(const a of attached?[start]:around(ta,start))for(const b of around(tb,end)){
     const len=dist(a,b),reach=Math.hypot(len,(a[2]??.12)-.12);
-    if(len<.25||reach>L[o.k]+1e-6)continue;
+    if(len<.25||reach>pieceLength(o)+1e-6)continue;
     const score=dist(ta,a)**2+dist(tb,b)**2+(options.length?.65*(len-span)**2:0)+.025*(dist(start,a)**2+dist(end,b)**2);
     choices.push({a,b,score})
    }
@@ -193,41 +194,15 @@ function tidyMenu(){
  refresh()
 }
 
-function stackFrom(o){
- if(!o||isCenter(o.k))return;
- cancel();resetView();mode='grid';activeTab='parts';sym=1;
- selectBase=o.id;slotMode=true;libraryUnit=2;tool=1;flip=false;
- if(o.k===1)tool=3;
- update(false)
-}
-function syncPorts(){
- const picker=$('#slotPicker'),select=$('#slotSource');
- picker.hidden=!(mode==='grid'&&slotMode&&!moving);
- if(picker.hidden)return;
- const occupied=taken(doc.parts);
- const list=doc.parts.filter(q=>q.k<7);
- const chosen=anchor?.length===3?anchor[0]:selectBase;
- const free=(q,j)=>!occupied.has([q.id,j,1].join());
- const pos=new Map(doc.parts.map((o,i)=>[o.id,i+1]));
- select.innerHTML='<option value="">全部花瓣 · 选下片</option>'+list.map(q=>'<option value="'+q.id+'">'+pos.get(q.id)+' · '+names[q.k]+' · '+(+free(q,0)+free(q,1))+' 孔可用</option>').join('');
- select.value=chosen||'';
- select.onchange=()=>{anchor=null;hover=null;selectBase=+select.value||null;resetView();update(false)};
- const parent=find(chosen);
- for(const [j,id] of ['#useNear','#useFar'].entries()){
-  const b=$(id),locked=parent&&!free(parent,j);
-  b.disabled=!parent||locked;b.hidden=!parent;
-  b.textContent=(j?'远孔':'近孔')+(locked?' 已占':'');
-  b.classList.toggle('on',anchor?.[1]===j);b.setAttribute('aria-pressed',String(anchor?.[1]===j));
-  b.onclick=()=>{if(!parent||locked)return;selectBase=parent.id;anchor=[parent.id,j,1];hover=null;resetView();update(false)}
- }
-}
+function stackFrom(o,j){openStackPicker(o,j)}
+function syncPorts(){syncPortControls()}
 
 // Atomic ring completion. Occupied holes are never freed or reassigned.
 function centerForSeed(seed,gs){
  const hearts=doc.parts.filter(o=>isCenter(o.k));
  if(sym>1&&pivotKind!==2)return pivot;
  const chosen=sym>1&&pivotKind===2&&hearts.find(q=>q.id===pivotHeart);
- const start=gs.get(seed.id).start,mid=add(start,seed.b).map(n=>n/2);
+ const start=gs.get(seed.id).start,mid=add(start,gs.get(seed.id).end).map(n=>n/2);
  const closest=chosen||hearts.find(o=>o.unitId&&o.unitId===seed.unitId)||
   hearts.sort((a,b)=>dist(a.a,mid)-dist(b.a,mid))[0];
  return closest?.a||doc.coords?.[seed.unitId-1]||[0,0]
@@ -242,22 +217,32 @@ function fillCircle(seed,n,c,gs,occupied){
   const t=i*2*Math.PI/n,s=Math.sin(t),k=Math.cos(t);
   const rotate=p=>[c[0]+k*(p[0]-c[0])-s*(p[1]-c[1]),c[1]+s*(p[0]-c[0])+k*(p[1]-c[1])];
   const start=rotate(reference.start);
-  const b=repeated(seed.b,i,n,c);let a=stacked?null:repeated(seed.a,i,n,c);
+  let b=isPort(seed.b)?null:repeated(seed.b,i,n,c);let a=stacked?null:repeated(seed.a,i,n,c);
   if(stacked){
    const j=seed.a[1];let best=.78;
    for(const p of parents){
     const err=dist(p.holes[j],start);
     if(err<best){best=err;a=[p.id,j,1]}
    }
-   if(!a)return fail('缺少对应的下片叠插孔')
+   if(!a)return fail('缺少对应的下片叠插孔');
+   if(isPort(seed.b)){
+    const dest=rotate(reference.end),index=seed.b[1],lvl=gs.get(seed.b[0]).level;
+    let gap=.78;
+    for(const p of gs.values())if(p.k<7&&p.level===lvl&&p.id!==seed.b[0]&&(!seed.unitId||seed.unitId===p.unitId)){
+     const err=dist(p.holes[index],dest);
+     if(err<gap){gap=err;b=[p.id,index,1]}
+    }
+    if(!b||b.join()===a.join())return fail('另一端没有对应的花瓣孔')
+   }
   }
   const match=peers.find(o=>o.a.join()===a.join()&&o.b.join()===b.join()&&!matched.has(o.id));
   if(match){matched.add(match.id);continue}
   if(busy.has(a.join())||busy.has(b.join()))return fail('有孔已占用');
-  if((!stacked&&!fitsPanel(doc,a))||!fitsPanel(doc,b))return fail('遇到封孔或板边');
+  if((!stacked&&!fitsPanel(doc,a))||(!isPort(b)&&!fitsPanel(doc,b)))return fail('遇到封孔或板边');
   const real=stacked?gs.get(a[0]).holes[a[1]]:a;
-  if(dist(real,b)<.25)return fail('起孔与落孔重合');
-  if(Math.hypot(dist(real,b),(real[2]??.12)-.12)>L[seed.k]+1e-6)return fail('旋转后超出片长');
+  const end=resolveMount(b,gs);
+  if(dist(real,end)<.25)return fail('起孔与落孔重合');
+  if(Math.hypot(dist(real,end),(real[2]??.12)-end[2])>pieceLength(seed)+1e-6)return fail('旋转后超出片长');
   busy.add(a.join());busy.add(b.join());
   extra.push({...seed,id:nextId+extra.length,a,b})
  }
@@ -288,7 +273,7 @@ function quickRadial(n=null){
 }
 function stackedOptions(){
  const seed=current(),gs=geometry(doc.parts),occupied=taken(doc.parts),center=centerForSeed(seed,gs);
- dialog('叠插放射','<p class="note">将上片扣到四周下片的同侧孔，另一端扣进底板。灰色瓣数缺少对应的空孔。</p><div class="repeatOpts">'+[2,3,4,5,6,7,8,9,10,12,14,16].map(n=>{
+ dialog('叠插放射','<p class="note">将上片扣到四周下片的同侧孔，另一端沿用原片的连接方式。灰色瓣数缺少对应的空孔。</p><div class="repeatOpts">'+[2,3,4,5,6,7,8,9,10,12,14,16].map(n=>{
   const plan=fillCircle(seed,n,center,gs,occupied);
   return '<button data-upperring="'+n+'"'+(plan.extra?.length?'':' disabled')+'>'+n+' 瓣</button>'
  }).join('')+'</div><p class="note">可先将下片放射成圈，再为其中一片加上片。</p>');

@@ -38,24 +38,42 @@ function taken(parts){
  }
  return set
 }
-function geometry(parts){
- const g=new Map();
+// A mount is an [x,y] board position or [petal id, port index, 1].
+// Keep references live, so an upper petal follows either supporting petal.
+const isPort=p=>p?.length===3;
+const supports=o=>[o.a,o.b].filter(isPort);
+const onPetal=(o,id)=>supports(o).some(p=>p[0]===id);
+const portFractions=o=>o.inv?F[o.k]:F[o.k].map(n=>1-n).reverse();
+const resolveMount=(p,g)=>isPort(p)?g.get(p[0]).holes[p[1]]:[...p,.12];
+const offsetMount=(p,shift,ids)=>!p?null:isPort(p)?[ids.get(p[0]),p[1],1]:add(p,shift);
+function dependencyOrder(parts){
+ const done=new Set(),result=[];
+ while(result.length<parts.length){
+  const before=result.length;
+  for(const o of parts)if(!done.has(o.id)&&supports(o).every(p=>done.has(p[0]))){
+   done.add(o.id);result.push(o)
+  }
+  if(before===result.length)return null
+ }
+ return result
+}
+function geometry(parts,g=new Map()){
  for(const o of parts){
   if(o.k>=7){g.set(o.id,{...o,start:o.a,z:0.27,level:1});continue}
-  let parent=o.a.length===3?g.get(o.a[0]):null;
-  const [x,y,z]=parent?parent.holes[o.a[1]]:[...o.a,.12], end=o.b;
+  const [x,y,z]=resolveMount(o.a,g),end=resolveMount(o.b,g);
+  const level=Math.max(0,...supports(o).map(ref=>g.get(ref[0]).level+1));
   const len=Math.max(.00001,dist([x,y],end)), u=(end[0]-x)/len,v=(end[1]-y)/len;
-  const rise=z-.12,span=Math.hypot(rise,len),slope=Math.atan2(-rise,len);
+  const rise=z-end[2],span=Math.hypot(rise,len),slope=Math.atan2(-rise,len);
   let lo=0,hi=Math.PI;
-  for(let i=0;i<30;i++){const t=(lo+hi)/2;if(Math.sin(t)/t>span/L[o.k])lo=t;else hi=t}
+  for(let i=0;i<30;i++){const t=(lo+hi)/2;if(Math.sin(t)/t>span/pieceLength(o))lo=t;else hi=t}
   const t=Math.max(.00001,(lo+hi)/2),R=span/(2*Math.sin(t));
   function coord(f,w=0){
    const q=t*(2*f-1),d=span/2+R*Math.sin(q),h=R*(Math.cos(q)-Math.cos(t));
    const r=d*Math.cos(slope)-h*Math.sin(slope);
    return [x+r*u+w*v,y+r*v-w*u,z+d*Math.sin(slope)+h*Math.cos(slope)]
   }
-  const holes=(o.inv?F[o.k]:F[o.k].map(a=>1-a).reverse()).map(f=>{let p=coord(f);p[2]+=.1;return p});
-  g.set(o.id,{...o,start:[x,y],holes,coord,len,span,t,level:parent?parent.level+1:0,z:coord(.5)[2]})
+  const holes=portFractions(o).map(f=>{let p=coord(f);p[2]+=.1;return p});
+  g.set(o.id,{...o,start:[x,y],end,holes,coord,len,span,t,level,z:coord(.5)[2]})
  }
  return g
 }
@@ -103,7 +121,8 @@ function piecePath(o,project){
  const p=new Path2D(),heart=o.k>=7,points=[];
  for(const r of shapes[o.k]){
   let ring=r.map(([x,y])=>{
-   const pt=heart?[o.a[0]+x/35,o.a[1]-y/35,.27]:o.coord(.5+(o.inv?1:-1)*y/(L[o.k]*35),x/35);
+   const [sx,sy]=scaledXY(o,x/35,y/35);
+   const pt=heart?[o.a[0]+sx,o.a[1]-sy,.27]:o.coord(.5+(o.inv?1:-1)*sy/pieceLength(o),sx);
    return project(pt)
   });if(!points.length)points.push(...ring);poly(p,ring)
  }
@@ -158,8 +177,8 @@ function render(cv,doc,opt={}){
  const pts=info.flatMap(k=>k.points);
  if(opt.base||!pts.length){let bounds=boardBounds(doc);for(let x of [bounds.l-.57,bounds.r+.57])for(let y of [bounds.b-.57,bounds.t+.57])pts.push(proj([x,y]))}
  const [l,t,r,b]=bounds(pts), zoom=opt.zoom||1;
- const unit=Math.min(w/Math.max(.1,r-l),h/Math.max(.1,b-t))*(opt.fit||.92)*zoom;
- const dx=w*.5-unit*(l+r)*.5+(opt.pan?.[0]||0),dy=h*.5-unit*(t+b)*.5+(opt.pan?.[1]||0);
+ const unit=opt.frame?.unit??Math.min(w/Math.max(.1,r-l),h/Math.max(.1,b-t))*(opt.fit||.92)*zoom;
+ const dx=opt.frame?.dx??w*.5-unit*(l+r)*.5+(opt.pan?.[0]||0),dy=opt.frame?.dy??h*.5-unit*(t+b)*.5+(opt.pan?.[1]||0);
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);
  if(opt.bg){ctx.fillStyle=opt.bg;ctx.fillRect(0,0,w,h)}
  ctx.translate(dx,dy);ctx.scale(unit,unit);

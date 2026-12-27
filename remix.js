@@ -15,7 +15,7 @@ function remixAtCenters(units,opts){
  const chosen=units.filter(q=>opts.scope!==1||q.id===opts.target);
  const ids=new Set(chosen.map(q=>q.id)),untouched=doc.parts.filter(o=>!ids.has(o.unitId)),used=taken(untouched);
  const owner=new Map(doc.parts.map(o=>[o.id,o.unitId]));
- if(doc.parts.some(o=>o.a.length===3&&owner.get(o.a[0])!==o.unitId&&(ids.has(o.unitId)||ids.has(owner.get(o.a[0])))))
+ if(doc.parts.some(o=>supports(o).some(([id])=>owner.get(id)!==o.unitId&&(ids.has(o.unitId)||ids.has(owner.get(id))))))
   return {error:'有跨花叠插，先将相连的上下片分开再换花。'};
  let nextId=Math.max(...doc.parts.map(o=>o.id))+1,nextGroup=Math.max(...doc.parts.map(o=>o.group))+1;
  const replacements=new Map(),board=boardBounds(doc),signatures=new Set();
@@ -41,7 +41,7 @@ function remixAtCenters(units,opts){
    map.set(o.id,id);
    if(!groups.has(o.group))groups.set(o.group,nextGroup++);
    let a=o.a.length===3?[map.get(o.a[0]),o.a[1],1]:add(o.a,unit.center);
-   const b=o.b?add(o.b,unit.center):null;
+   const b=offsetMount(o.b,unit.center,map);
    const p={...o,unitId:unit.id,id,group:groups.get(o.group),a,b};
    if(opts.keep){
     const analog=o.k>=7?hearts[0]:leaves.find(item=>item.role===o.role)||distinct[(o.role-1)%distinct.length];

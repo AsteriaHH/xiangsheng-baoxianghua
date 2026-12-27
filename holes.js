@@ -1,9 +1,14 @@
 'use strict';
+const holeInk={free:'#92b4d4',busy:'#cf8e9f',focus:'#6f95bb'};
 // A board hole can be free but still be out of reach or block a reflected copy.
 function inspectHole(p,a,occ,centers,parent){
  if(pickingCenter)return '';
  if(slotMode&&!anchor)return '先选花瓣上的金色叠插孔';
  if(tool>=7){
+  if(moveUI?.direct){
+   p=add(p,[moveUI.direct.offset,0]);
+   if(!boardRange(p))return '花心中心超出开孔范围'
+  }else if(occ.has(p.join()))return '这个孔已占用';
   if(centers.has(p.join()))return '这里已有花心';
   for(const v of axis){
    const q=add(p,v);
@@ -16,7 +21,7 @@ function inspectHole(p,a,occ,centers,parent){
  if(a){
   const span=Math.hypot(dist(a,p),(a[2]??.12)-.12);
   if(dist(a,p)<.25)return parent?'离叠插孔太近':'这里是起孔，点一下重选';
-  if(span>L[tool]+.000001)return '距离 '+(span*PITCH).toFixed(1)+' mm，片长 '+(L[tool]*PITCH).toFixed(1)+' mm'
+  if(span>activeLength(tool)+.000001)return '距离 '+(span*PITCH).toFixed(1)+' mm，片长 '+(activeLength(tool)*PITCH).toFixed(1)+' mm'
  }
  if(parent||sym===1)return '';
  const problem=pointStatus(p,a,tool,sym,occ,!!parent).bad[0];
@@ -24,24 +29,22 @@ function inspectHole(p,a,occ,centers,parent){
  if(problem.issue==='孔位重合')return occ.has(problem.p.join())?'放射后'+positionName(problem.p)+'已占用':'放射后孔位重合';
  return '放射后'+problem.issue
 }
-function slotNear(p){
- return stage.slots.filter(s=>dist(p,s.p)<.48).sort((a,b)=>dist(a.p,p)-dist(b.p,p))[0]
-}
 function holeResult(p){
- const q=p.map(Math.round);
- if(slotMode&&!anchor){
-  const s=slotNear(p);
-  if(s)return {at:s.p,ok:true,tip:'可用 · '+names[stage.gs.get(s.id).k]+(s.ref[1]?'远孔':'近孔')};
-  const used=[...stage.gs.values()].some(o=>o.k<7&&o.holes.some((h,j)=>dist(p,h)<.42&&stage.occ.has([o.id,j,1].join())));
-  return {at:p,ok:false,tip:used?'这个叠插孔已占用':!stage.slots.length?'没有空闲叠插孔，先插一片花瓣':'请点花瓣上金色的 ＋'}
+ const q=p.map(Math.round),s=portAt(p);
+ if(readyToEdit()&&(s?.used||!s&&activeBoard(p)?.occupied)){
+  const owner=mountOwner(s?.ref||q);
+  if(owner)return {at:s?.p||q,neutral:true,tip:'点击改孔 · '+names[owner.o.k]}
  }
+ if(s)return {at:s.p,ok:s.valid,neutral:s.same,tip:s.issue||'花瓣孔 · '+portCaption(s)};
+ if(portFilter==='petal'||slotMode&&!anchor)return {at:p,ok:false,tip:'请点花瓣上的金色 ＋'};
  const item=stage.index.get(q.join());
  if(!item)return {at:q,ok:false,tip:withinPlate(doc,q)?'这里已封孔，可在底板设计中开孔':'底板外没有扣孔'};
  if(radialSeed&&!pickingCenter)return {at:q,ok:false,tip:'已有首片，可调整放射中心或瓣数'};
  const startHere=!pickingCenter&&anchor?.length===2&&!isSetMove()&&dist(anchor,q)<.1;
+ if(startHere&&moveUI?.direct)return {at:q,neutral:true,tip:'固定端 · 请选择另一孔'};
  if(startHere)return {at:q,ok:false,neutral:true,tip:'已选起孔 · 点此重选'};
  const note=item.issue||(isSetMove()&&!item.valid?groupTest(q).error:'');
- const role=pickingCenter?'放射中心':tool>=7?'花心中心':isSetMove()&&moveUI.plan.parallel?'平移到这里':stage.a?'落孔':'起孔';
+ const role=pickingCenter?'放射中心':tool>=7?(moveUI?.direct?'花心扣孔':'花心中心'):isSetMove()&&moveUI.plan.parallel?'平移到这里':stage.a?'落孔':'起孔';
  return {at:q,ok:item.valid,tip:item.valid?'可选'+role+' · '+positionName(q):(note||'请换一个孔')}
 }
 function explainHole(p){
@@ -53,7 +56,7 @@ function explainHole(p){
  const ctx=cv.getContext('2d'),size=Math.max(unit*.5,8*cv.width/cv.clientWidth);
  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();ctx.arc(dx+a*unit,dy-b*unit,size,0,Math.PI*2);
  ctx.lineWidth=4.3*cv.width/cv.clientWidth;ctx.strokeStyle='white';ctx.stroke();
- ctx.lineWidth=2.1*cv.width/cv.clientWidth;ctx.strokeStyle=r.neutral?'#7550a5':r.ok?'#00816f':'#ce3c4c';ctx.stroke();ctx.restore();
+ ctx.lineWidth=2.1*cv.width/cv.clientWidth;ctx.strokeStyle=r.neutral?'#7550a5':r.ok?holeInk.focus:'#bc7889';ctx.stroke();ctx.restore();
  bubble.dataset.tone=r.neutral?'neutral':r.ok?'good':'bad';
  bubble.textContent=(r.neutral?'':r.ok?'✓  ':'×  不能选 · ')+r.tip;
  bubble.hidden=false;
@@ -77,6 +80,8 @@ function switchDetail(){
 }
 function gridTap(p,touch){
  if(!stage||!layer)return;
+ if(choosePoint(p))return;
+ if(readyToEdit()&&activeBoard(p)?.occupied){startDirect(p.map(Math.round));return}
  if(touch&&holePitch()<18&&boardRange(p.map(Math.round))&&!radialSeed){
   focusHoles(p,true);hover=p;draw();return
  }
@@ -92,23 +97,27 @@ function gridTap(p,touch){
 }
 function gridPrompt(){
  const n=stage.validCount;
- if(slotMode&&!anchor&&selectBase)return n?'① 点下片的金色 ＋ 或选近孔、远孔':'这片的两孔已占，换一片花瓣';
- if(n&&matchMedia('(pointer:coarse)').matches&&holePitch()<18&&!radialSeed)return '先点一下放大，再点'+(slotMode&&!anchor?'金色叠插孔':pickingCenter?'放射中心':'绿色孔');
+ if(moveUI?.direct)return names[tool]+(tool>=7?' · 点新孔，左右双孔一起移动':' · 紫色端固定，点新孔改另一端');
  if(pickingCenter)return '选择放射中心 · 中心不占孔';
- if(slotMode&&!anchor)return n?'① 点金色 ＋ 或从列表选择下片':'所有叠插孔已占，请换扣底板';
- if(slotMode&&anchor&&n)return '② 选绿色底板孔固定另一端 · '+n+' 孔';
- if(!n)return stage.a?'没有可用落孔，请重选起孔或换长片':'没有合适的孔，请调整插片或底板';
- if(tool>=7)return '点绿色中心放花心 · 占用左右两孔';
- if(!stage.a)return (sym>1?sym+' 瓣放射 · ':'')+'① 选起孔 · 点绿色孔开始';
- return (slotMode?'叠插 · ':'')+'② 选落孔 · '+n+' 个绿色孔可选'
+ if(tool>=7)return '点雾蓝孔放花心 · 点粉色 − 改孔';
+ if(!n)return stage.a?'没有够得着的孔，请换长片或重选起孔':'暂无可选孔，可切换孔位类型或调整底板';
+ const targets=[stage.portCount?'金色花瓣孔':'',stage.boardCount?'雾蓝底板孔':''].filter(Boolean).join('或');
+ if(readyToEdit()&&doc.parts.length&&portFilter==='both'&&!slotMode)return '雾蓝选底板 · 金色 ＋ 叠插 · 粉色 − 改孔';
+ const label=sym>1?sym+' 瓣放射':names[tool];
+ return label+'　'+(stage.a?'② 扣另一端':'① 选第一端')+' · '+targets
 }
 function gridLegend(){
- const n=stage.validCount,onlySlots=slotMode&&!anchor;
- $('#freeKey').hidden=onlySlots;
- $('#freeKey').textContent=(tool>=7?'可放中心':'可选')+' '+n;
- $('#slotKey').textContent='可叠插 '+n;
- $('#blockedKey').hidden=onlySlots||!stage.points.some(t=>!t.valid&&!t.occupied&&(!anchor||anchor.length===3||dist(t.p,anchor)>.1));
- $('#editKey').textContent=stage.a?'起孔':'原位';
+ const n=stage.validCount;
+ $('#freeKey').textContent=(tool>=7?'花心位置':'底板孔')+' '+stage.freeBoard;
+ $('#slotKey').textContent='花瓣孔 '+stage.freePorts;
+ el('targetSlots').hidden=!stage.slots.length;
+ el('targetBoard').hidden=slotMode&&!anchor;
+ el('targetBoard').disabled=!stage.slots.length;
+ for(const [btn,k] of [['targetBoard','board'],['targetSlots','petal']]){
+  el(btn).setAttribute('aria-pressed',String((slotMode&&!anchor?'petal':portFilter)===k));
+ }
+ $('#blockedKey').hidden=!anchor||!stage.points.some(t=>!t.valid&&!t.occupied);
+ $('#editKey').textContent=moveUI?.direct?(stage.a?'固定端':'原位'):stage.a?'起孔':'原位';
  const zoomed=zoom>1.03&&holePitch()>=18;
  el('detail').textContent=zoomed?'看全板':'放大选孔';
  el('detail').classList.toggle('on',zoomed);
@@ -116,7 +125,10 @@ function gridLegend(){
 }
 function paintHoles(ctx){
  const {points,a}=stage,slot=slotMode&&!anchor,pitch=holePitch();
+ if(slot||portFilter==='petal')return;
  const large=pitch>=16,first=!a&&tool<7&&!pickingCenter;
+ const mixed=stage.slots.length&&portFilter==='both'&&tool<7&&!pickingCenter;
+ const showChecks=pitch>=(mixed?48:34);
  const usable=new Path2D(),takenPath=new Path2D(),muted=new Path2D(),checks=new Path2D(),bars=new Path2D(),crosses=new Path2D();
  const {dx,dy,unit}=layer;
  const circle=(path,x,y,r)=>{path.moveTo(x+r,y);path.arc(x,y,r,0,2*Math.PI)};
@@ -124,31 +136,26 @@ function paintHoles(ctx){
   const x=item.p[0],y=-item.p[1];
   if(x*unit+dx< -unit||x*unit+dx>cv.width+unit||y*unit+dy< -unit||y*unit+dy>cv.height+unit)continue;
   if(item.valid){
-   const r=first?(large?.25:.185):(large?.30:.34);
+   const r=showChecks?.20:mixed?(large?.13:.16):first?(large?.15:.16):(large?.19:.21);
    circle(usable,x,y,r);
-   if(large){checks.moveTo(x-r*.50,y);checks.lineTo(x-r*.13,y+r*.34);checks.lineTo(x+r*.49,y-r*.39)}
+   if(showChecks){checks.moveTo(x-r*.50,y);checks.lineTo(x-r*.13,y+r*.34);checks.lineTo(x+r*.49,y-r*.39)}
   }else if(item.occupied){
-   circle(takenPath,x,y,large?.30:.375);
-   bars.moveTo(x-.175,y);bars.lineTo(x+.175,y)
+   circle(takenPath,x,y,large?.235:.265);
+   bars.moveTo(x-.135,y);bars.lineTo(x+.135,y)
   }else if(!slot){
-   if(large){
+   if(large&&!mixed){
     crosses.moveTo(x-.095,y-.095);crosses.lineTo(x+.095,y+.095);
     crosses.moveTo(x-.095,y+.095);crosses.lineTo(x+.095,y-.095)
-   }else circle(muted,x,y,.09)
+   }else circle(muted,x,y,mixed?.05:.09)
   }
  }
  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
- ctx.fillStyle='#9691a3';ctx.fill(muted);
+ ctx.fillStyle='#a198b1';ctx.fill(muted);
  ctx.strokeStyle='#aba6b5';ctx.lineWidth=.063;ctx.stroke(crosses);
- for(const [path,fill,sign] of [[usable,first?'#199d8c':'#038b74',checks],[takenPath,'#e34c5d',bars]]){
+ for(const [path,fill,sign] of [[usable,first?holeInk.free:'#84a8cc',checks],[takenPath,holeInk.busy,bars]]){
   ctx.fillStyle=fill;ctx.fill(path);ctx.strokeStyle='#fff';ctx.lineWidth=large?.05:.043;ctx.stroke(path);
-  ctx.lineWidth=large?.075:.09;ctx.stroke(sign)
+  ctx.lineWidth=large?(mixed?.055:.075):.09;ctx.stroke(sign)
  }
- if(slot)for(const o of stage.gs.values())if(o.k<7&&(!selectBase||o.id===selectBase))o.holes.forEach((pt,j)=>{
-  if(!stage.occ.has([o.id,j,1].join()))return;
-  ctx.fillStyle='#e34c5d';ctx.beginPath();ctx.arc(pt[0],-pt[1],.35,0,2*Math.PI);ctx.fill();ctx.stroke();
-  ctx.fillStyle='#fff';ctx.fillRect(pt[0]-.16,-pt[1]-.045,.32,.09)
- });
  ctx.restore()
 }
 function resetMenu(){
@@ -190,7 +197,11 @@ function editorBackdrop(canvas,w,h,opt){
 function prepareChoices(){
  const s=layoutChoices();
  s.index=new Map(s.points.map(item=>[item.p.join(),item]));
- s.validCount=slotMode&&!anchor?s.slots.length:s.points.filter(item=>item.valid).length;
+ s.freeBoard=s.points.filter(item=>item.valid).length;
+ s.freePorts=s.slots.filter(t=>t.valid).length;
+ s.boardCount=portFilter==='petal'?0:s.freeBoard;
+ s.portCount=portFilter==='board'?0:s.freePorts;
+ s.validCount=s.boardCount+s.portCount;
  return s
 }
 function drawPivot(ctx,point,available){
@@ -207,4 +218,172 @@ function drawPivot(ctx,point,available){
   }
  }
  ctx.restore()
+}
+
+// Board and petal targets share one picker. The two rounded slots are taken
+// from the same arc fractions as the physical perforations, including flips.
+let portFilter='both',previewPorts=[],portHover=null,showPorts=false;
+const portName=j=>j?'远孔':'近孔';
+const portKey=(id,j)=>[id,j,1].join();
+function portCandidates(gs,occ,start){
+ if(tool>=7||pickingCenter||radialSeed||pendingEnd||sym>1||isSetMove()||moveUI?.detach)return [];
+ const skip=new Set(moving?[moving]:[]);
+ if(moving)for(const o of doc.parts)if(supports(o).some(([id])=>skip.has(id)))skip.add(o.id);
+ const allPorts=[];
+ for(const o of gs.values())if(o.k<7&&!skip.has(o.id)){
+  o.holes.forEach((p,j)=>{
+   const ref=[o.id,j,1],key=ref.join(),same=key===anchor?.join(),used=occ.has(key);
+   const length=start?Math.hypot(dist(p,start),p[2]-(start[2]??.12)):0;
+   const issue=same?'已选起孔，点此重选':used?'花瓣孔已占用':
+    start&&dist(p,start)<.25?'两孔太近':length>activeLength(tool)+1e-6?
+    '跨距 '+(length*PITCH).toFixed(1)+' mm，片长 '+(activeLength(tool)*PITCH).toFixed(1)+' mm':'';
+   allPorts.push({p,ref,id:o.id,j,key,used,same,issue,valid:!issue,k:o.k})
+  })
+ }
+ return allPorts
+}
+const portVisible=s=>s.same||s.valid||s.used||portFilter==='petal';
+function slotNear(p){
+ if(!stage?.slots||portFilter==='board')return null;
+ const tol=clamp(10/holePitch(),.37,.58);
+ return stage.slots.filter(s=>portVisible(s)&&dist(s.p,p)<tol)
+  .sort((a,b)=>dist(a.p,p)-dist(b.p,p)||Number(b.valid)-Number(a.valid))[0]
+}
+function activeBoard(p){return portFilter!=='petal'&&!(slotMode&&!anchor)&&stage.index.get(p.map(Math.round).join())}
+function portAt(p){
+ const s=slotNear(p);
+ if(!s)return null;
+ const b=activeBoard(p);
+ return b?.valid&&!s.valid&&!s.same&&dist(p,s.p)>.15?null:s
+}
+function portCaption(s){return names[s.k]+' · '+portName(s.j)}
+function portMenu(options,board,choose){
+ const ids=new Map(doc.parts.map((o,i)=>[o.id,i+1]));
+ const html=options.map((s,i)=>{
+  const petal=find(s.id),edit=(s.used||!s.valid&&mode==='view')&&readyToEdit(),choice=s.valid||s.same||edit;
+  return '<button data-port-choice="'+i+'" data-ref="'+s.key+'" '+(choice?'':'disabled')+'><span class="dot" style="--chip:'+petal.color+'"></span><span>第 '+ids.get(s.id)+' 片 · '+portCaption(s)+(edit?' · 改孔':s.issue?' · '+s.issue:'')+'</span>'+(s.valid?'<span class="portBadge"></span>':'')+'</button>'
+ }).join('');
+ dialog('这里有多个孔','<div class="choice portOptions">'+html+(board?'<button id="boardChoice">'+(board.occupied?'改孔 · '+names[mountOwner(board.p).o.k]:'底板')+' · '+positionName(board.p)+'</button>':'')+'</div>');
+ all('[data-port-choice]').forEach((b,i)=>b.onclick=()=>{modal.close();choose(options[i])});
+ if(board)$('#boardChoice').onclick=()=>{modal.close();if(board.occupied)startDirect(board.p);else place(board.p)}
+}
+function selectPort(s){
+ if(!s)return;
+ if(s.used&&readyToEdit()){startDirect(s.ref);return}
+ if(s.same&&moveUI?.direct){msg('紫色标记是保留的一端，请选另一个孔');return}
+ if(s.same){anchor=null;hover=null;portFilter='both';update(false);return}
+ if(!s.valid){msg(s.issue);return}
+ if(!anchor){
+  slotMode=true;selectBase=s.id;anchor=s.ref;hover=null;portFilter='both';
+  update(false);
+  draw();if(holePitch()<20)focusHoles(s.p)
+  return
+ }
+ place(s.p,false,s.ref)
+}
+function choosePoint(p){
+ const s=portAt(p);
+ if(!s)return false;
+ // When a hole on the plate and one on a petal coincide, ask once.
+ const board=activeBoard(p);
+ const other=(board?.valid||board?.occupied&&readyToEdit())&&dist(board.p,s.p)*holePitch()<7?board:null;
+ const near=stage.slots.filter(t=>portVisible(t)&&dist(t.p,s.p)*holePitch()<9);
+ if(near.length>1||other)portMenu(near.sort((a,b)=>dist(a.p,p)-dist(b.p,p)),other,selectPort);else selectPort(s);
+ return true
+}
+function portMark(ctx,x,y,r,status,angle=0){
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+ ctx.fillStyle=({free:'#cb7506',used:holeInk.busy,same:'#8351b8',far:'#9a9da2'})[status];
+ ctx.strokeStyle='#fff';ctx.lineWidth=r*.15;ctx.beginPath();
+ ctx.roundRect(-r*1.22,-r*.83,2.44*r,1.66*r,r*.54);ctx.fill();ctx.stroke();
+ ctx.rotate(-angle);ctx.lineCap='round';ctx.lineWidth=r*.24;
+ ctx.beginPath();ctx.moveTo(-r*.44,0);ctx.lineTo(r*.44,0);
+ if(status==='free'){ctx.moveTo(0,-r*.44);ctx.lineTo(0,r*.44)}
+ ctx.stroke();ctx.restore()
+}
+function drawPorts(ctx){
+ if(portFilter==='board')return;
+ const r=clamp(8.5/holePitch(),.30,.51);
+ for(const s of stage.slots){
+  if(s.same||!portVisible(s))continue;
+  portMark(ctx,s.p[0],-s.p[1],r,s.valid?'free':s.used?'used':'far')
+ }
+}
+function previewHit([x,y],touch=false){
+ const r=cv.width/cv.clientWidth;
+ return previewPorts.map(s=>({...s,d:Math.hypot(x-s.x,y-s.y)}))
+  .filter(s=>s.d<=Math.max((showPorts?(touch?13:9):(touch?7:4))*r,s.size))
+  .sort((a,b)=>a.d-b.d||Number(b.valid)-Number(a.valid))[0]
+}
+function previewTargets(){
+ previewPorts=[];
+ const occupied=taken(doc.parts),r=cv.width/cv.clientWidth,ctx=cv.getContext('2d');
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);
+ for(const o of layer.geo.values())if(o.k<7){
+  o.holes.forEach((p,j)=>{
+   const ref=[o.id,j,1],key=ref.join(),valid=!occupied.has(key);
+   const [x,y]=layer.portPixel?layer.portPixel(o,j):[layer.dx+p[0]*layer.unit,layer.dy-p[1]*layer.unit];
+   if(x<0||x>cv.width||y<0||y>cv.height)return;
+   const size=Math.min(layer.unit*.31,12*r);
+   previewPorts.push({x,y,size,k:o.k,p,ref,key,id:o.id,j,valid,issue:valid?'':'已占用'});
+   if(showPorts||key===portHover)portMark(ctx,x,y,clamp(layer.unit*.25,5*r,9*r),valid?'free':'used')
+  })
+ }
+ ctx.restore()
+}
+function openPort(s){
+ if(!s.valid){startDirect(s.ref);return}
+ stackFrom(find(s.id),s.j)
+}
+function tapPreview(s){
+ if(!s)return false;
+ const close=previewPorts.filter(t=>Math.hypot(t.x-s.x,t.y-s.y)<(cv.clientWidth<560?11:8)*cv.width/cv.clientWidth);
+ if(close.length>1)portMenu(close.sort((a,b)=>Number(b.key===s.key)-Number(a.key===s.key)),null,openPort);else openPort(s);
+ return true
+}
+function togglePortFilter(v){
+ const active=slotMode&&!anchor?'petal':portFilter;
+ portFilter=active===v?'both':v;
+ if(!anchor){slotMode=false;if(portFilter!=='petal')selectBase=null}
+ hover=null;update(false)
+}
+function openStackPicker(o,j){
+ if(!o||isCenter(o.k)){msg('请先选中一片花瓣');return}
+ cancel();resetView();mode='grid';activeTab='parts';sym=1;
+ selectBase=o.id;slotMode=true;libraryUnit=2;tool=o.k===1?3:1;flip=false;
+ if(j!=null)anchor=[o.id,j,1];
+ update(false);draw();
+ const g=stage?.gs.get(o.id);
+ if(g)focusHoles(anchor?g.holes[j]:g.coord(.5))
+}
+function syncPortControls(){
+ const visible=mode==='grid'&&(slotMode||portFilter==='petal')&&portFilter!=='board'&&!moving&&tool<7&&sym===1&&!pickingCenter&&!pendingEnd;
+ const picker=$('#slotPicker'),select=$('#slotSource');
+ picker.hidden=!visible;
+ if(!visible)return;
+ const occ=taken(doc.parts);
+ const petals=doc.parts.filter(o=>o.k<7);
+ const ids=new Map(doc.parts.map((o,i)=>[o.id,i+1]));
+ const free=(o,j)=>!occ.has(portKey(o.id,j));
+ select.innerHTML='<option value="">在画布或列表里选花瓣</option>'+petals.map(o=>'<option value="'+o.id+'">'+ids.get(o.id)+' · '+names[o.k]+' · '+(+free(o,0)+free(o,1))+' 孔空闲</option>').join('');
+ select.value=selectBase||'';
+ function refresh(){
+  const target=find(selectBase),gs=anchor&&target?geometry(doc.parts):null;
+  const point=gs?resolveMount(anchor,gs):null;
+  for(const [j,id] of ['#useNear','#useFar'].entries()){
+   const b=$(id),locked=target&&!free(target,j),on=target&&isPort(anchor)&&anchor[0]===target.id&&anchor[1]===j;
+   const distance=point?resolveMount([target.id,j,1],gs):null;
+   const out=point&&!on&&(dist(point,distance)<.25||Math.hypot(dist(point,distance),point[2]-distance[2])>activeLength(tool)+1e-6);
+   b.disabled=!target||locked&&!readyToEdit()||!!out;b.hidden=!target;
+   b.classList.toggle('out',!!out&&!locked);
+   b.textContent=portName(j)+(locked?(readyToEdit()?' 改孔':' 已占'):on?' 起点':out?' 不可选':'');
+   b.classList.toggle('on',!!on);b.setAttribute('aria-pressed',String(!!on));
+   b.onclick=()=>{if(!target||locked&&!readyToEdit())return;
+    if(!holeCache||!stage)draw();
+    const q=stage.slots.find(t=>t.key===portKey(target.id,j));selectPort(q)
+   }
+  }
+ }
+ select.onchange=()=>{selectBase=+select.value||null;hover=null;refresh();redraw()};
+ refresh()
 }

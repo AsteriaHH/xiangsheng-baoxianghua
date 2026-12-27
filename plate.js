@@ -24,7 +24,7 @@ function plateAnchors(parts){
  const points=[];
  for(const q of parts){
   if(q.k>=7)points.push(...axis.map(v=>add(q.a,v)));
-  else {if(q.a.length===2)points.push(q.a);points.push(q.b)}
+  else {if(q.a.length===2)points.push(q.a);if(!isPort(q.b))points.push(q.b)}
  }
  return points
 }
@@ -130,7 +130,7 @@ function plateMenu(){
  '<section id="portMap" hidden><h3>在预览上点按或拖动</h3><div class="molds depth">'+opts(['切换','开孔','封孔','移动'],'holebrush')+'</div>'+
  '<h3>同步绘制</h3><div class="molds plateTabs">'+opts(['自由','左右对称','四向对称'],'mirrors')+'</div>'+
  '<div class="mapActions"><button id="backMap" class="text">撤销一笔</button><button id="blankMap" class="text">封全部空孔</button><button id="allMap" class="text">恢复全孔</button></div>'+
- '<p class="portTip"><i></i>红色为已占孔，绘制时自动保留。点「移动」拖动放大后的底板。</p></section>'+
+ '<p class="portTip"><i></i>豆沙粉为已占孔，绘制时自动保留。点「移动」拖动放大后的底板。</p></section>'+
  '<p id="cutNote" role="status"></p><div class="actions"><button class="outlined" data-act="close">取消</button><button class="primary" id="plateApply">使用底板</button></div></div></div>',true);
  const canvas=$('#cloth'),ctx=canvas.getContext('2d'),show=$('#seeFlowers'),hand=$('#weaveDraw'),pad=$('#portPad');
  let lastView,brush=null,last=null,tab=0,which=0,mirror=0,factor=1,offset=[0,0],drag=null,padLast=null,locked=false;
@@ -169,10 +169,10 @@ function plateMenu(){
   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.lineWidth=5;ctx.strokeStyle='#c92e46';
   for(const [x,y] of missing){ctx.beginPath();ctx.arc(dx+x*unit,dy-y*unit,Math.max(7,unit*.53),0,2*Math.PI);ctx.stroke()}
   if(map){
-   ctx.fillStyle='#e54c60';ctx.strokeStyle='white';ctx.lineWidth=unit*.056;
+   ctx.fillStyle=holeInk.busy;ctx.strokeStyle='white';ctx.lineWidth=unit*.056;
    for(const [x,y] of anchors){
     const px=dx+x*unit,py=dy-y*unit;
-    ctx.beginPath();ctx.arc(px,py,unit*.295,0,2*Math.PI);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.arc(px,py,unit*.245,0,2*Math.PI);ctx.fill();ctx.stroke();
     ctx.beginPath();ctx.moveTo(px-unit*.14,py);ctx.lineTo(px+unit*.14,py);ctx.stroke()
    }
    ctx.fillStyle='rgba(60,47,90,.32)';
@@ -278,8 +278,8 @@ function markTaken(ctx,occ){
   target.push(...plateAnchors([o]))
  }
  ctx.save();
- const r=Math.min(.34,Math.max(.23,3*devicePixelRatio/layer.unit));
- for(const [list,color] of [[occupied,'#e45160'],[movingHoles,'#8c58c8']]){
+ const r=Math.min(.275,Math.max(.205,2.65*devicePixelRatio/layer.unit));
+ for(const [list,color] of [[occupied,holeInk.busy],[movingHoles,'#8c58c8']]){
   if(!list.length)continue;
   const discs=new Path2D(),lines=new Path2D();
   for(const [x,y] of list){
@@ -289,9 +289,9 @@ function markTaken(ctx,occ){
   ctx.fillStyle=color;ctx.fill(discs);ctx.lineWidth=r*.20;ctx.strokeStyle='#fff';ctx.stroke(discs);ctx.lineWidth=r*.29;ctx.stroke(lines)
  }
  if(occ&&slotMode){
-  for(const o of doc.parts)if(o.a.length===3&&!active.has(o.id)){
-   const q=stage.gs.get(o.id).start;
-   ctx.lineWidth=r*.20;ctx.strokeStyle='#fff';ctx.fillStyle='#e45160';ctx.beginPath();ctx.arc(q[0],-q[1],r,0,2*Math.PI);ctx.fill();ctx.stroke()
+  for(const o of doc.parts)if(!active.has(o.id))for(const ref of supports(o)){
+   const q=resolveMount(ref,stage.gs);
+   ctx.lineWidth=r*.20;ctx.strokeStyle='#fff';ctx.fillStyle=holeInk.busy;ctx.beginPath();ctx.arc(q[0],-q[1],r,0,2*Math.PI);ctx.fill();ctx.stroke()
   }
  }
  ctx.restore()

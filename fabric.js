@@ -16,7 +16,7 @@ function withinPlate(d,p){
 function mountBounds(parts){
  let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity;
  for(const o of parts){
-  for(let [x,y] of o.k>=7?axis.map(v=>add(o.a,v)):o.a.length===2?[o.a,o.b]:[o.b]){
+  for(let [x,y] of o.k>=7?axis.map(v=>add(o.a,v)):[o.a,o.b].filter(p=>!isPort(p))){
    l=Math.min(x,l);r=Math.max(x,r);b=Math.min(y,b);t=Math.max(y,t)
   }
  }
@@ -26,7 +26,7 @@ function slide(parts,x,y){
  if(!x&&!y)return;
  for(const o of parts){
   if(o.a.length===2)o.a=add(o.a,[x,y]);
-  if(o.b)o.b=add(o.b,[x,y])
+  if(o.b&&!isPort(o.b))o.b=add(o.b,[x,y])
  }
 }
 function fitToBoard(d){
@@ -105,15 +105,16 @@ function shuffle(arr){
  return out
 }
 function validArt(parts){
- const keys=new Set(),ids=new Set();
+ const keys=new Set(),ids=new Map();
  for(let o of parts){
-  if(ids.has(o.id)||o.a.length===3&&!ids.has(o.a[0]))return false;
-  ids.add(o.id);
+  if(ids.has(o.id)||supports(o).some(([id,j,tag])=>!(ids.get(id)?.k<7)||![0,1].includes(j)||tag!==1))return false;
+  if(o.k>=7?isPort(o.a)||o.b:!o.b||isPort(o.b)&&!isPort(o.a))return false;
+  ids.set(o.id,o);
   for(let q of o.k>=7?axis.map(v=>add(o.a,v)):[o.a,o.b]){
    const id=q.join();if(keys.has(id))return false;keys.add(id)
   }
  }
- for(const o of geometry(parts).values())if(o.k<7&&(!Number.isFinite(o.span)||o.len<.25||o.span>L[o.k]+1e-6))return false;
+ for(const o of geometry(parts).values())if(o.k<7&&(!Number.isFinite(o.span)||o.len<.25||o.span>pieceLength(o)+1e-6))return false;
  return true
 }
 function flowerBounds(parts){
@@ -192,7 +193,7 @@ function stamp(m,x,y,parts,j){
   let id=parts.length+1;ids.set(o.id,id);
   if(!groups.has(o.group))groups.set(o.group,offset+groups.size+1);
   const a=o.a.length===2?add(o.a,[x,y]):[ids.get(o.a[0]),o.a[1],1];
-  parts.push({...o,id,a,b:o.b?add(o.b,[x,y]):null,group:groups.get(o.group),unitId:j+1})
+  parts.push({...o,id,a,b:offsetMount(o.b,[x,y],ids),group:groups.get(o.group),unitId:j+1})
  }
 }
 function arranged(d,options,all,fast=false,pass=0){

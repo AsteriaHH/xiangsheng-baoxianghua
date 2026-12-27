@@ -376,7 +376,7 @@ dialog.wide{width:min(860px,94vw)}
 .repeatSize input{flex:1;min-width:0;height:5px}
 .repeatSize output{width:78px;text-align:right;font-size:.86rem}
 @media(max-width:1330px){.quick [data-act=design] svg{display:none}}
-@media(min-width:961px) and (max-width:1150px){nav [data-act=help] span{display:none}.quick [data-act=design] span{display:none}}
+@media(min-width:961px) and (max-width:1150px){nav [data-act=help] span{display:none}.quick [data-act=design] span{display:inline}}
 @media(max-width:735px){
  #cloth{width:auto;height:min(31dvh,70vw)}
  #dialogBody .plate h3{display:block;margin:8px 0 5px;font-size:.92rem}
@@ -397,10 +397,10 @@ dialog.wide{width:min(860px,94vw)}
 #holeKey button:disabled{opacity:1}
 #holeKey span{display:flex;align-items:center;gap:5px}
 #holeKey span:before{content:"";width:10px;height:10px;border-radius:50%;background:#42aa9d}
-#holeKey #usedKey:before{background:#e45160;content:"−";color:white;text-align:center;line-height:9px;font-size:10px}
+#holeKey #usedKey:before{background:#cf8e9f;content:"−";color:white;text-align:center;line-height:9px;font-size:10px}
 #holeKey #editKey:before{background:#8c58c8}
 #holeKey #slotKey:before{background:#e8a331}
-#holeKey [aria-pressed=false] #usedKey:before{background:none;border:1px solid #ed717b}
+#holeKey [aria-pressed=false] #usedKey:before{background:none;border:1px solid #dba6b3}
 #remixBoard{display:block;width:100%;cursor:pointer;margin:auto}
 .molds.scope{grid-template-columns:repeat(3,1fr)}
 #dialogBody #remixHint,#dialogBody #fabricStatus{font-size:.855rem;line-height:1.5;color:var(--dim);margin:12px auto}
@@ -436,12 +436,12 @@ nav [data-act=reset]{color:#5d506d}
 #heartMap{display:flex;flex-direction:column;align-items:center;gap:7px;background:#f8f6fc;padding:8px;border-radius:10px}
 #heartMap canvas{width:min(100%,25dvh);cursor:pointer}
 #selectHeart{font:inherit;font-size:.88rem;padding:7px;background:white;color:var(--ink);border:1px solid #d8d0e4;border-radius:6px;max-width:100%}
-#holeTip{position:absolute;pointer-events:none;z-index:3;background:#00695b;color:#fff;font-size:.875rem;border-radius:9px;padding:7px 12px;font-weight:550;box-shadow:0 2px 12px #2935392e;max-width:calc(100% - 6px);line-height:1.4;text-align:center}
-#holeTip[data-tone=bad]{background:#ae3242}
+#holeTip{position:absolute;pointer-events:none;z-index:3;background:#59779b;color:#fff;font-size:.875rem;border-radius:9px;padding:7px 12px;font-weight:550;box-shadow:0 2px 12px #2935392e;max-width:calc(100% - 6px);line-height:1.4;text-align:center}
+#holeTip[data-tone=bad]{background:#a66072}
 #holeTip[data-tone=neutral]{background:#694593}
 #holeKey.picking{gap:13px;color:#4d475a;flex-wrap:wrap;row-gap:4px;padding:0 6px}
 #holeKey.picking #freeKey:before,#holeKey.picking #blockedKey:before,#holeKey.picking #slotKey:before,#holeKey.picking #usedKey:before{color:white;font:700 10px/14px sans-serif;text-align:center;width:14px;height:14px}
-#holeKey.picking #freeKey:before{content:"✓";background:#048670}
+#holeKey.picking #freeKey:before{content:"✓";background:#92b4d4}
 #holeKey.picking #blockedKey:before{content:"×";color:#807a8b;background:#edeaf2;font-size:14px}
 #holeKey.picking #slotKey:before{content:"+";background:#d68c0e;font-size:13px}
 #holeKey.picking [data-act=detail]{padding:5px 12px;border:1px solid #d9cbe8;background:#fff;color:#744e98;font-weight:600}
@@ -483,7 +483,7 @@ nav [data-act=reset]{color:#5d506d}
 .portAdjust label{display:flex;align-items:center;gap:5px}.portAdjust input{margin:0;accent-color:var(--accent)}
 .portAdjust output{font-size:.83rem}
 #dialogBody p.portTip{color:#665b73;font-size:.83rem;line-height:1.55;margin:12px 0 0}
-.portTip i{background:#e54c60;width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:5px}
+.portTip i{background:#cf8e9f;width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:5px}
 #mapZoom,.mapActions{display:flex;align-items:center;justify-content:center;gap:6px}
 #mapZoom button{background:#fff;height:29px;font-size:.85rem;border:1px solid var(--bd);min-width:31px}
 .mapActions{justify-content:space-between;margin:15px 0 0}
@@ -605,3 +605,129 @@ nav [data-act=print]{color:#714f98;background:#f4eff9}
 .guideDots{display:inline-flex;gap:6px;margin-right:7px;vertical-align:middle;background:#f4eefb;padding:6px;border-radius:5px}
 .guideDots i{border:1px solid var(--accent);border-radius:50%;height:11px;width:11px;background:var(--accent)}
 .guideDots i:nth-child(2){background:white;border-color:#c2b9ca}
+
+/* The original workshop, with the two petal slots added to the picker. */
+.portBadge,#holeKey.picking #slotKey:before{display:inline-grid;place-items:center;width:18px;height:13px;border-radius:5px;background:#cb7506;color:white;font:600 13px/1 sans-serif}
+.portBadge:before{content:'+'}
+#holeKey button[aria-pressed=true]:not([disabled]){box-shadow:0 0 0 1.5px var(--accent)}
+#slotPicker button.out{color:#686172;background:#f0eff3}
+#slotSource{color:var(--ink)}
+.portOptions .dot{display:inline-block;border-radius:50%;background:var(--chip);box-shadow:inset 0 0 0 1px #0001;flex:none}
+@media(max-width:560px){
+ #holeKey.picking #blockedKey,#holeKey.picking [data-act=marks]{display:none}
+ #holeKey.picking{flex-wrap:nowrap;gap:4px;padding-inline:2px;white-space:nowrap}
+ #holeKey.picking button{padding:3px 5px}
+ #hint{max-width:99%;font-size:11.8px;padding-inline:7px}
+ .viewcontrols button{padding-inline:5px}
+ .viewcontrols [data-act=showPorts]{gap:4px}
+}
+@media(max-width:390px){
+ .viewcontrols button svg,.viewcontrols .portBadge{display:none}
+ .viewcontrols button,.modes button{padding-inline:4px;font-size:12px}
+ .worktop{gap:4px;padding-inline:7px}
+}
+@media(max-width:354px){
+ #holeKey.picking #editKey{display:none}
+ #hint{font-size:11px;letter-spacing:-.02em}
+}
+.portOptions button{justify-content:flex-start;gap:12px;padding:10px 14px;height:auto;min-height:46px;text-align:left}
+.portOptions .portBadge{margin-left:auto}
+.portOptions .dot{width:17px;height:17px}
+.portOptions #boardChoice:before{content:"✓";display:inline-grid;place-items:center;width:17px;height:17px;font-size:12px;border-radius:50%;background:#84a8cc;color:white}
+
+/* Keep canvas tools accessible in narrow and short workspaces. */
+.studio{container-type:inline-size}
+.worktop,.workfooter{flex:none}
+.viewcontrols [data-act=bed]{gap:5px}
+@container (max-width:730px){
+ .worktop{padding-inline:12px}
+ .modes button,.viewcontrols button{padding-inline:8px;gap:4px}
+ .dock:has([data-act=quickRadial]) b{display:none}
+ .dock:has([data-act=quickRadial]) button{padding-inline:6px}
+}
+@container (max-width:625px){
+ .worktop{padding-inline:9px}
+ .modes button,.viewcontrols button{padding-inline:6px}
+ .viewcontrols svg,.modes svg,.dock [data-act=move] svg{display:none}
+ .dock:has([data-act=quickRadial]) button{padding-inline:5px;font-size:13px}
+ .workfooter{padding-inline:9px}
+}
+@container (max-width:478px){
+ .worktop{padding-inline:6px;gap:4px}
+ .modes button,.viewcontrols button{font-size:12px;padding-inline:4px}
+ .viewcontrols .portBadge,.dock:has([data-act=quickRadial]) i{display:none}
+ .viewcontrols button[data-act=boardColors]{width:18px;height:18px;margin-inline:2px}
+ .dock:has([data-act=quickRadial]) button{padding-inline:4px;font-size:12px}
+ .dock:has([data-act=quickRadial]) [data-act=radial]{padding:0;min-width:15px}
+ .workfooter{padding-inline:5px}
+}
+@container (max-width:391px){
+ .worktop .modes,.viewcontrols{padding:2px}
+ .modes button,.viewcontrols button{padding-inline:3px}
+ .dock:has([data-act=quickRadial]) button{padding-inline:3px}
+ .dock:has([data-act=quickRadial]){padding-inline:2px;gap:0}
+}
+@container (max-width:359px){
+ .worktop{padding-inline:5px}
+ .modes button,.viewcontrols button{font-size:11.5px;padding-inline:2px}
+ .dock:has([data-act=quickRadial]) button{font-size:11.5px;padding-inline:2px}
+}
+@media(min-width:961px){
+ .right{padding-bottom:8px}
+ .lib button{height:clamp(68px,calc((100dvh - 385px)/4),145px)}
+}
+@media(min-width:961px) and (max-height:740px){
+ aside{padding-block:12px 6px}
+ .libmode{margin:8px 0 5px}
+ .unitBar{margin-bottom:6px}.unitBar button{height:29px}
+ .lib button{height:clamp(58px,calc((100dvh - 318px)/4),105px);padding-block:4px;gap:2px;font-size:.78rem}
+ .lib .upload{gap:4px}.partfooter{padding-top:8px}.summary{margin-top:4px}
+ .collection{padding-top:11px;margin-top:13px}
+ .presets{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:7px}
+ .presets button{font-size:.74rem;gap:1px}
+ .presets canvas{max-width:clamp(39px,calc((100dvh - 510px)/2),73px)}
+}
+@media(max-width:960px){
+ .left .libmode{top:8px;margin:0}
+ .left .panelhead{margin-bottom:10px}
+ .lib .upload{gap:7px}
+ .studio .dock.movedock{max-width:calc(100% - 6px)}
+}
+#holeKey.picking #freeKey:before{content:"";width:10px;height:10px;border-radius:50%}
+#holeKey.picking #usedKey:before{line-height:13px;width:13px;height:13px}
+#holeKey [data-act=marks]:disabled{opacity:1}
+.portOptions button span:nth-child(2){white-space:normal}
+.pieceSizing .seg button{height:31px;font-size:.85rem}
+.pieceSizing canvas{width:100%;display:block;max-height:36dvh;object-fit:contain;background:var(--tab);border-radius:12px;margin:14px 0}
+#scaleReadout{font-size:1.45rem;color:var(--accent)}
+#realSize{font-size:.88rem}
+.sizeSlider,.sizeLimits{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.sizeSlider button{width:36px;height:34px;padding:0}
+.sizeSlider input{flex:1;min-width:0;accent-color:var(--accent)}
+.sizeLimits{font-size:.8rem;color:var(--dim);margin:4px 6px 14px}
+#dialogBody #sizeNote,#dialogBody #bedHelp{font-size:.86rem;line-height:1.65;color:var(--dim)}
+#dialogBody #sizeNote.jobAlert,.bedStats #bedFit.over{color:#a66072}
+.bedLayout{display:grid;grid-template-columns:minmax(0,1fr) 238px;gap:22px;align-items:center;margin-top:15px}
+#bedCanvas{width:100%;max-width:62dvh;display:block;justify-self:center}
+.bedStats{font-variant-numeric:tabular-nums;min-width:0}
+.bedModel{font-weight:600}.bedLegend,.bedMeta span{font-size:.84rem;color:var(--dim)}
+.bedLegend{margin-top:7px;display:flex;align-items:center;gap:7px}
+.bedLegend:before{content:"";width:16px;border-top:1.5px dashed var(--accent)}
+.bedMeta{border-block:1px solid var(--bd);padding-block:15px;margin:15px 0 10px}
+.bedMeta strong{display:block;font-size:1.26rem;line-height:1.7}
+#bedClear,#bedSettings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
+#bedSettings select{width:100%;font:inherit;font-size:.8rem;padding:5px 2px;border-radius:6px;border:1px solid var(--bd);background:var(--tab);color:inherit;height:34px}
+#bedFit{display:block;font-size:.85rem;color:var(--accent);margin-top:10px}
+.bedStats button{width:100%}
+@media(max-width:710px){
+ .bedLayout{display:flex;flex-direction:column;gap:6px;margin-top:7px}
+ #bedCanvas{width:min(100%,42dvh)}
+ .bedStats{width:100%}
+ .bedMeta{margin:8px 0;padding-block:8px}
+ .bedMeta strong{font-size:1rem}
+ .bedModel,.bedLegend{font-size:.8rem;display:inline-flex;margin:0 8px 0 0}
+ #bedClear{margin-top:3px;gap:3px}
+ #bedFit{margin-top:5px}
+ .bedView .molds button{font-size:.81rem}
+ #dialogBody #bedHelp{font-size:.79rem;line-height:1.5;margin-block:4px 10px}
+}

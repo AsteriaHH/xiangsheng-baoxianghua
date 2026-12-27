@@ -23,13 +23,9 @@ function solidParts(doc,board){
  const geo=geometry(doc.parts),pieces=[];
  const clearance=new Map();
  for(let piece of geo.values()){
-  let startLift=0;
-  if(piece.a.length===3){
-   const root=geo.get(piece.a[0]);
-   const f=(root.inv?F[root.k]:F[root.k].map(n=>1-n).reverse())[piece.a[1]];
-   startLift=clearance.get(root.id)(f)
-  }
-  clearance.set(piece.id,t=>Math.max(0,1-t)*startLift+(piece.lift||0)*Math.sin(Math.PI*t))
+  const liftAt=p=>isPort(p)?clearance.get(p[0])(portFractions(geo.get(p[0]))[p[1]]):0;
+  const startLift=liftAt(piece.a),endLift=liftAt(piece.b);
+  clearance.set(piece.id,t=>(1-t)*startLift+t*endLift+(piece.lift||0)*Math.sin(Math.PI*t))
  }
  let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
  const bound=(x,y,z)=>{minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z)};
@@ -38,12 +34,12 @@ function solidParts(doc,board){
   const p=new Float32Array(vs.length*3),size=vs.length/2,normal=new Float32Array(size*3);
   let curve=new Map();
   for(let j=0;j<size;j++){
-   const x=vs[j*2]*.0001,y=vs[j*2+1]*.0001;
+   const [x,y]=scaledXY(o,vs[j*2]*.0001,vs[j*2+1]*.0001);
    let X,Y,Z,nx=0,ny=0,nz=1;
    if(heart){
     X=o.a[0]+x;Y=o.a[1]-y;Z=o.k===11?-offset:Math.max(.09,.27+(o.lift||0))
    }else{
-    const t=.5+(o.inv?1:-1)*y/L[o.k];let a=curve.get(y);
+    const t=.5+(o.inv?1:-1)*y/pieceLength(o);let a=curve.get(y);
     if(!a){
      const [px,py,pz]=o.coord(t),[bx,by,bz]=o.coord(t+.0001),[wx,wy]=o.coord(t,1);
      const len=Math.hypot(bx-px,by-py,bz-pz)||1;
@@ -74,11 +70,11 @@ function solidParts(doc,board){
  let radius=.1;
  for(const obj of pieces)for(let j=0;j<obj.p.length;j+=3)radius=Math.max(radius,Math.hypot(obj.p[j]-center[0],obj.p[j+1]-center[1],obj.p[j+2]-center[2]));
  if(board||!pieces.length)radius=Math.max(radius,Math.hypot(doc.size+.14,nRows(doc)+.14)*.50);
- return cachedAssembly={key,geo,pieces,center,radius,tile}
+ return cachedAssembly={key,geo,pieces,center,radius,tile,clearance}
 }
 const spaceBuffer={};
 function renderSpace(cv,doc,opt={}){
- const {geo,pieces,center,radius,tile}=solidParts(doc,opt.base),w=cv.width,h=cv.height,ctx=cv.getContext('2d'),N=w*h;
+ const {geo,pieces,center,radius,tile,clearance}=solidParts(doc,opt.base),w=cv.width,h=cv.height,ctx=cv.getContext('2d'),N=w*h;
  const unit=Math.min(w,h)*.47*(opt.zoom||1)/radius,dx=w*.5+(opt.pan?.[0]||0),dy=h*.5+(opt.pan?.[1]||0);
  const mem=opt.export?{}:spaceBuffer;
  if(mem.w!==w||mem.h!==h){
@@ -175,5 +171,9 @@ function renderSpace(cv,doc,opt={}){
  }
  ctx.setTransform(1,0,0,1,0,0);ctx.putImageData(mem.img,0,0);
  if(opt.bg){ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=opt.bg;ctx.fillRect(0,0,w,h);ctx.restore()}
- return {geo,dx,dy,unit,hit(x,y){return geo.get(owner[Math.floor(y)*w+Math.floor(x)])}}
+ return {geo,dx,dy,unit,portPixel(o,j){
+  const t=portFractions(o)[j],p=o.coord(t);
+  const x=p[0]-center[0],y=p[1]-center[1],zz=p[2]+clearance.get(o.id)(t)-center[2];
+  return [dx+unit*(x*ax+y*ay+zz*az),dy-unit*(x*bx+y*by+zz*bz)]
+ },hit(x,y){return geo.get(owner[Math.floor(y)*w+Math.floor(x)])}}
 }

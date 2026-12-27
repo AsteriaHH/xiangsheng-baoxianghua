@@ -16,7 +16,7 @@ function sampleCard(i){
  const tabs=Array.from({length:i+1},(_,j)=>'<circle cx="'+(49+(j-i/2)*12)+'" cy="6" r="2.7"/>').join('');
  return '<div><svg aria-hidden="true" viewBox="0 0 98 74"><rect x="6" y="6" width="86" height="62" rx="4" fill="'+['#d3c3e8','#a48ac7','#d3c3e8'][i]+'"/><g fill="#fff">'+dots+tabs+'</g></svg><b>'+portGauges[i]+' mm</b><small>'+['1 个缺口','2 个缺口 · 先试','3 个缺口'][i]+'</small></div>'
 }
-function printMenu(){
+function printMenu(settings={}){
  const parts=doc.parts.filter(q=>q.k>=0&&q.k<=10),skip=doc.parts.length-parts.length,colorsUsed=[...new Set(parts.map(o=>o.color))];
  const plate=printBoard(doc),design=doc.design||{},hearts=parts.some(o=>o.k>=7);
  const gauge=design.profile?portNames[design.profile]+'孔形':'收紧孔 '+(design.gauge||3.8)+' mm';
@@ -33,16 +33,19 @@ function printMenu(){
  '<label '+(hearts?'':'hidden')+'>花心固定<select id="jobHeart"><option value="H">左右双导塞</option><option value="N">平背 · 外圈穿瓣</option></select></label>'+
  '<label id="batchLabel" hidden>本次分盘<select id="jobBatch"></select></label><div id="jobCounts"></div><p>按实际数量平铺，每盘使用一种耗材。平背花心保留四个穿瓣孔，画布按双导塞预留位置。</p>'+
  (skip?'<p class="jobAlert">有 '+skip+' 片自绘插片仅供预览，未加入打印任务。</p>':'')+'</section>'+
- '<label>实际耗材<select id="jobTPU"><option value="">请选择 TPU</option>'+options(stockTPU,3)+'</select></label>'+
+ '<button class="text" id="previewJob" hidden>在打印板上预览尺寸</button><label>实际耗材<select id="jobTPU"><option value="">请选择 TPU</option>'+options(stockTPU,3)+'</select></label>'+
  '<p class="jobSpec">拓竹 X2D　/　0.4 mm 喷嘴　/　工程材料打印板</p>'+
  '<div class="jobAlert" id="jobIssue" role="status"></div><div class="actions"><button class="outlined" id="jobFile">下载任务</button><button class="primary" id="jobLink">发送到 Bambu Studio</button></div>'+
  '<p class="jobFoot">在 Mac 上用相生打印助手切片，检查预览后在 Bambu Studio 确认打印。若未弹出助手，请下载并双击 .xsprint 文件。</p></div>');
  const mat=$('#jobTPU'),batch=$('#jobBatch'),filter=$('#jobColor'),heart=$('#jobHeart');
- let tab=0,token='',label='';
+ let tab=settings.tab??0,token='',label='';
+ $('#jobScope').value=settings.scope||'all';filter.value=settings.ink??'-1';heart.value=settings.heart||'H';mat.value=settings.material||'';
+ $('#previewJob').onclick=()=>bedPreview(tab,{scope:$('#jobScope').value,ink:filter.value,heart:heart.value,page:+batch.value,material:mat.value});
  function refresh(reset=true){
   all('[data-job]').forEach((b,i)=>{b.classList.toggle('on',i===tab);b.setAttribute('aria-pressed',i===tab?'true':'false')});
   ['#calJob','#boardJob','#catalogJob'].forEach((s,i)=>$(s).hidden=i!==tab);
   let job={kind:'test'},error='';
+  $('#previewJob').hidden=!tab;$('#previewJob').textContent='在打印板上预览尺寸';
   if(tab===1){
    job=plate;
    render($('#jobThumb'),{...doc,parts:[],design:{...design,tpu:true}},{base:true,fit:.93,zoom:1,pan:[0,0],fine:false});
@@ -59,6 +62,10 @@ function printMenu(){
    const offset=16*Number(batch.value);
    const items=selected.slice(offset,offset+16).map(o=>o.k<7?stockPetals[o.k]:heart.value+'ABCD'[o.k-7]);
    job={kind:'parts',items};
+   if(selected.slice(offset,offset+16).some(o=>scaleOf(o)!==1)){
+    error='这盘含缩放插片。请打开打印板预览，下载实际尺寸的 STL。';
+    $('#previewJob').textContent='查看排版并下载 STL'
+   }
    $('#jobCounts').textContent='本盘 '+items.length+' 件　'+[...new Set(items)].map(k=>k+' × '+items.filter(q=>q===k).length).join('　');
    if(!items.length)error=parts.length?'没有匹配的插片，请更换范围或颜色。':'请先在画布放置内置花瓣或花心。'
   }
@@ -79,4 +86,5 @@ function printMenu(){
   a.href=URL.createObjectURL(new Blob([token],{type:'application/octet-stream'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
  };
  refresh()
+ if(settings.page>0&&tab===2){batch.value=String(settings.page);refresh(false)}
 }
