@@ -102,7 +102,7 @@ function dressPose(step,form,ctx,pic,poses){
 function formViewer(form,pic,poses,dress){
  const surface=document.createElement('canvas'),g=surface.getContext('2d',{willReadFrequently:true});
  const mask=document.createElement('canvas'),m=mask.getContext('2d',{willReadFrequently:true});
- let data,previous='',overlay=null;
+ let data,previous='',overlay=null,poseMap;
  function pixels(canvas){
   const w=canvas.width,h=canvas.height;
   return {w,h,buf:canvas.getContext('2d').getImageData(0,0,w,h).data}
@@ -137,6 +137,12 @@ function formViewer(form,pic,poses,dress){
   g.setTransform(scale,0,0,scale,-view.x*scale,-view.y*scale);
   g.imageSmoothingQuality='high';
   const {grid,unproject,i:pose}=dressPose(step,form,g,pic,poses);
+  poseMap=(x,y)=>{
+   const v=unproject(y),row=grid[Math.round(v)];
+   if(!row||Math.abs(x-row.x)>row.w+6)return null;
+   const a=Math.asin(clamp((x-row.x)/row.w,-1,1))-row.shift;
+   return Math.abs(a)<=Math.PI/2?[a*row.R,v]:null
+  };
   const start=Math.max(0,Math.floor((grid[245].y-view.y-12)*scale)),end=Math.min(H,Math.ceil((grid[1082].y-view.y+14)*scale));
   const left=Math.max(0,Math.floor((258-view.x)*scale)),right=Math.min(W,Math.ceil((765-view.x)*scale));
   const finish=()=>{
@@ -279,6 +285,6 @@ function formViewer(form,pic,poses,dress){
   }
   g.putImageData(frame,left,start);finish()
  }
- return {draw,update,marks,invalidate(){previous=''}}
+ return {draw,update,marks,unproject:(x,y)=>poseMap?.(x,y),invalidate(){previous=''}}
 }
 

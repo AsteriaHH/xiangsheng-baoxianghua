@@ -224,7 +224,7 @@ function drawPivot(ctx,point,available){
 // Board and petal targets share one picker. The two rounded slots are taken
 // from the same arc fractions as the physical perforations, including flips.
 let portFilter='both',previewPorts=[],portHover=null,showPorts=false;
-const portName=j=>j?'远孔':'近孔';
+const portName=(j,k)=>k<0?('孔 '+(j+1)):j?'远孔':'近孔';
 const portKey=(id,j)=>[id,j,1].join();
 function portCandidates(gs,occ,start){
  if(tool>=7||pickingCenter||radialSeed||pendingEnd||sym>1||isSetMove()||moveUI?.detach)return [];
@@ -257,7 +257,7 @@ function portAt(p){
  const b=activeBoard(p);
  return b?.valid&&!s.valid&&!s.same&&dist(p,s.p)>.15?null:s
 }
-function portCaption(s){return names[s.k]+' · '+portName(s.j)}
+function portCaption(s){return names[s.k]+' · '+portName(s.j,s.k)}
 function portMenu(options,board,choose){
  const ids=new Map(doc.parts.map((o,i)=>[o.id,i+1]));
  const html=options.map((s,i)=>{
@@ -366,18 +366,20 @@ function syncPortControls(){
  const petals=doc.parts.filter(o=>o.k<7);
  const ids=new Map(doc.parts.map((o,i)=>[o.id,i+1]));
  const free=(o,j)=>!occ.has(portKey(o.id,j));
- select.innerHTML='<option value="">在画布或列表里选花瓣</option>'+petals.map(o=>'<option value="'+o.id+'">'+ids.get(o.id)+' · '+names[o.k]+' · '+(+free(o,0)+free(o,1))+' 孔空闲</option>').join('');
+ select.innerHTML='<option value="">在画布或列表里选花瓣</option>'+petals.map(o=>'<option value="'+o.id+'">'+ids.get(o.id)+' · '+names[o.k]+' · '+F[o.k].filter((_,j)=>free(o,j)).length+' 孔空闲</option>').join('');
  select.value=selectBase||'';
  function refresh(){
   const target=find(selectBase),gs=anchor&&target?geometry(doc.parts):null;
   const point=gs?resolveMount(anchor,gs):null;
-  for(const [j,id] of ['#useNear','#useFar'].entries()){
-   const b=$(id),locked=target&&!free(target,j),on=target&&isPort(anchor)&&anchor[0]===target.id&&anchor[1]===j;
+  picker.querySelectorAll('button').forEach(b=>b.remove());
+  for(let j=0;j<(target?F[target.k].length:0);j++){
+   const b=document.createElement('button');b.id=['useNear','useFar'][j]||'usePort'+j;picker.append(b);
+   const locked=target&&!free(target,j),on=target&&isPort(anchor)&&anchor[0]===target.id&&anchor[1]===j;
    const distance=point?resolveMount([target.id,j,1],gs):null;
    const out=point&&!on&&(dist(point,distance)<.25||Math.hypot(dist(point,distance),point[2]-distance[2])>activeLength(tool)+1e-6);
    b.disabled=!target||locked&&!readyToEdit()||!!out;b.hidden=!target;
    b.classList.toggle('out',!!out&&!locked);
-   b.textContent=portName(j)+(locked?(readyToEdit()?' 改孔':' 已占'):on?' 起点':out?' 不可选':'');
+   b.textContent=portName(j,target.k)+(locked?(readyToEdit()?' 改孔':' 已占'):on?' 起点':out?' 不可选':'');
    b.classList.toggle('on',!!on);b.setAttribute('aria-pressed',String(!!on));
    b.onclick=()=>{if(!target||locked&&!readyToEdit())return;
     if(!holeCache||!stage)draw();

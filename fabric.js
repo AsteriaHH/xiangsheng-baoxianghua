@@ -107,7 +107,7 @@ function shuffle(arr){
 function validArt(parts){
  const keys=new Set(),ids=new Map();
  for(let o of parts){
-  if(ids.has(o.id)||supports(o).some(([id,j,tag])=>!(ids.get(id)?.k<7)||![0,1].includes(j)||tag!==1))return false;
+  if(ids.has(o.id)||supports(o).some(([id,j,tag])=>!(ids.get(id)?.k<7)||!Number.isInteger(j)||!F[ids.get(id).k]?.[j]||tag!==1))return false;
   if(o.k>=7?isPort(o.a)||o.b:!o.b||isPort(o.b)&&!isPort(o.a))return false;
   ids.set(o.id,o);
   for(let q of o.k>=7?axis.map(v=>add(o.a,v)):[o.a,o.b]){

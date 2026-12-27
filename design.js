@@ -117,9 +117,16 @@ function chooseLayer(){
  function refresh(){
   $('#upper').classList.toggle('on',top);$('#lower').classList.toggle('on',!top);
   $('#partner').textContent=top?'选择下片':'选择上片';
-  $('#detach').hidden=!lower;$('#newTop').disabled=[0,1].every(j=>taken(doc.parts).has([o.id,j,1].join()));
-  $('#near').classList.toggle('on',slot===0);$('#far').classList.toggle('on',slot===1);
+  $('#detach').hidden=!lower;$('#newTop').disabled=F[o.k].every((_,j)=>taken(doc.parts).has([o.id,j,1].join()));
   const [hi,lo]=top?[o,other]:[other,o];
+  const buttons=$('#anchorChoice');buttons.replaceChildren();
+  if(lo){
+   if(slot>=F[lo.k].length)slot=0;
+   F[lo.k].forEach((_,j)=>{
+    const b=document.createElement('button');b.id=['near','far'][j]||'mount'+j;
+    b.textContent='下片'+portName(j,lo.k);b.classList.toggle('on',slot===j);b.onclick=()=>{slot=j;refresh()};buttons.append(b)
+   })
+  }
   all('[data-partner]').forEach(b=>b.classList.toggle('on',+b.dataset.partner===other?.id));
   $('#anchorChoice').hidden=!other;$('#bond').hidden=!other;
   $('#swap').hidden=!(isLinked(hi,lo)||isLinked(lo,hi));
@@ -134,7 +141,6 @@ function chooseLayer(){
   $('#explain').textContent=note;$('#bond').disabled=disabled
  }
  $('#upper').onclick=()=>{top=true;refresh()};$('#lower').onclick=()=>{top=false;refresh()};
- $('#near').onclick=()=>{slot=0;refresh()};$('#far').onclick=()=>{slot=1;refresh()};
  all('[data-partner]').forEach(b=>b.onclick=()=>{other=find(+b.dataset.partner);refresh()});
  $('#detach').onclick=()=>{modal.close();beginMove(o,true)};
  $('#newTop').onclick=()=>{modal.close();stackFrom(o)};
@@ -230,6 +236,7 @@ function exchange(a,b,whole=false){
  }
  if(!used.size)return;
  // Preserve the chosen slit even when the short piece now needs a nearer board hole.
+ if(next.some(o=>supports(o).some(([id,j])=>!F[byId.get(id).k]?.[j]))){msg('对调后缺少正在使用的插孔，已保留原组合');return}
  const blocked=taken(next);let moved=0;
  const posed=new Map();
  for(const o of next){

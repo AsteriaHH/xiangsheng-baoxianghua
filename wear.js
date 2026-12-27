@@ -146,6 +146,13 @@ function wearPreview(){
  c.onpointerdown=e=>{
   if(e.button!==0||drag||!ready)return;
   c.setPointerCapture(e.pointerId);
+  if(original&&spinning){
+   const start=clothPoint(e);
+   if(start&&Math.abs(start[0]-form.origin(cfg))<Math.hypot(sw,sh)/2&&Math.abs(start[1]-cfg.y)<Math.hypot(sw,sh)/2){
+    drag={id:e.pointerId,cloth:true,du:start[0]-form.origin(cfg),dv:start[1]-cfg.y};
+    c.classList.add('held');return
+   }
+  }
   if(spinning){
    drag={id:e.pointerId,spin:true,x:e.clientX,y:e.clientY,origin:cfg.yaw};
    c.classList.add('held');return
@@ -155,12 +162,22 @@ function wearPreview(){
   drag={id:e.pointerId,x,y,dx:inside?dx:0,dy:inside?dy:0,moved:false};
   c.classList.add('held')
  };
+ function clothPoint(e){
+  const [x,y]=at(e);return viewer?.unproject(x,y)
+ }
+ function fitDrag(e){
+  const p=clothPoint(e);if(!p)return;
+  const v=clamp(p[1]-drag.dv,245,1082),u=p[0]-drag.du;
+  const [,,w,h]=form.at(v);
+  place(506+w*Math.sin(clamp(2*u/(w+h),-Math.PI/2,Math.PI/2)),v)
+ }
  function turnModel(e){
   cfg.yaw=drag.origin+(e.clientX-drag.x)*Math.PI*1.5/c.clientWidth;
   redrawWear()
  }
  c.onpointermove=e=>{
   if(drag?.id!==e.pointerId)return;
+  if(drag.cloth){fitDrag(e);return}
   if(drag.spin){turnModel(e);return}
   const [x,y]=at(e);
   if(!drag.moved&&Math.hypot(x-drag.x,y-drag.y)<2)return;
@@ -168,7 +185,7 @@ function wearPreview(){
  };
  c.onpointerup=e=>{
   if(drag?.id!==e.pointerId)return;
-  if(drag.spin){turnModel(e);drag=null;c.classList.remove('held');return}
+  if(drag.cloth||drag.spin){if(drag.spin)turnModel(e);else fitDrag(e);drag=null;c.classList.remove('held');return}
   const [x,y]=at(e);
   if(!drag.moved){cfg.x=x;cfg.y=y;redrawWear()}else place(x-drag.dx,y-drag.dy);
   drag=null;c.classList.remove('held')
@@ -205,11 +222,14 @@ function wearPreview(){
  angle.oninput=()=>{cfg.rotation=Number(angle.value);$('#wearDeg').textContent=cfg.rotation+'°';redrawWear()};
  board.onchange=()=>{mountedChoice.value=+board.value;material();redrawWear()};clip.onchange=()=>{cfg.clip=clip.checked;redrawWear()};
  $('#wearReset').onclick=()=>{
-  Object.assign(cfg,{x:506,y:393,rotation:0,view:0,repeat:false,compact:false,clip:false});
+  $('#cutStyle').value='0';$('#cutAllowance').value='10';$('#cutMM').textContent='10 mm';
+  Object.assign(cfg,{seam:'0',margin:'10',x:506,y:393,rotation:0,view:0,repeat:false,compact:false,clip:false});
   cfg.yaw=0;gesture(false);
   material();frame();sync()
  };
+ $('#fitPanel').addEventListener('highlight',()=>{cutKey=null;redrawWear()});
  const cuts=$('#wearCut'),allowance=$('#cutAllowance');
+ $('#cutStyle').value=cfg.seam??'0';allowance.value=cfg.margin??'10';$('#cutMM').textContent=allowance.value+' mm';
  function showCutView(index){
   cfg.view=index;
   all('#cutViews button').forEach((button,i)=>button.classList.toggle('on',i===index));
@@ -219,11 +239,11 @@ function wearPreview(){
  function cutTurn(on){
   cutKey=null;gesture(on);
   $('#turnCut').textContent=on?'返回摆放':'3D 曲面检查';
-  $('.cutTools .wearMeta').textContent=on?'左右拖动转身 · 虚线为参考缝线':'单块前片 · 拖动调整位置';
+  $('.cutTools .wearMeta').textContent=on?'拖面料调位置 · 拖空白转身':'拖动面料，实时查看缩放建议';
   paint()
  }
  $('#turnCut').onclick=()=>{if(!spinning)cfg.yaw=cfg.x>506?-.54:.54;cutTurn(!spinning)};
- $('#cutStyle').onchange=()=>{if(!spinning)cfg.yaw=0;cutTurn(true)};
+ $('#cutStyle').onchange=()=>{original.cfg.seam=$('#cutStyle').value;cutKey=null;redrawWear()};
  cuts.onclick=()=>{
   original={cfg,spinning};
   form??=dressForm();assess??=panelAdvisor(doc,dress,form);
@@ -231,7 +251,7 @@ function wearPreview(){
   gesture(false);material();
   $('#wear').classList.add('cutView');showCutView(cfg.view===0?1:cfg.view);if(original.spinning&&Math.cos(cfg.yaw)<.15)cfg.yaw=.54;cutTurn(original.spinning)
  };
- allowance.oninput=()=>{$('#cutMM').textContent=allowance.value+' mm';redrawWear()};
+ allowance.oninput=()=>{original.cfg.margin=allowance.value;$('#cutMM').textContent=allowance.value+' mm';redrawWear()};
  $('#cutBack').onclick=()=>{
   const {x,y}=cfg;
   cfg=original.cfg;cfg.x=x;cfg.y=y;

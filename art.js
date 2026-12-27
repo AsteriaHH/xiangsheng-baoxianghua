@@ -43,7 +43,14 @@ function taken(parts){
 const isPort=p=>p?.length===3;
 const supports=o=>[o.a,o.b].filter(isPort);
 const onPetal=(o,id)=>supports(o).some(p=>p[0]===id);
-const portFractions=o=>o.inv?F[o.k]:F[o.k].map(n=>1-n).reverse();
+const namedHoles=k=>k<0&&!!sketches[-1-k]?.slots;
+const portFractions=o=>o.inv?F[o.k]:namedHoles(o.k)?F[o.k].map(n=>1-n):F[o.k].map(n=>1-n).reverse();
+function portOffset(o,j){
+ const slots=o.k<0&&sketches[-1-o.k]?.slots;
+ if(!slots)return 0;
+ const slot=slots[j];
+ return slot.x*scaleOf(o)
+}
 const resolveMount=(p,g)=>isPort(p)?g.get(p[0]).holes[p[1]]:[...p,.12];
 const offsetMount=(p,shift,ids)=>!p?null:isPort(p)?[ids.get(p[0]),p[1],1]:add(p,shift);
 function dependencyOrder(parts){
@@ -72,7 +79,7 @@ function geometry(parts,g=new Map()){
    const r=d*Math.cos(slope)-h*Math.sin(slope);
    return [x+r*u+w*v,y+r*v-w*u,z+d*Math.sin(slope)+h*Math.cos(slope)]
   }
-  const holes=portFractions(o).map(f=>{let p=coord(f);p[2]+=.1;return p});
+  const holes=portFractions(o).map((f,j)=>{let p=coord(f,portOffset(o,j));p[2]+=.1;return p});
   g.set(o.id,{...o,start:[x,y],end,holes,coord,len,span,t,level,z:coord(.5)[2]})
  }
  return g

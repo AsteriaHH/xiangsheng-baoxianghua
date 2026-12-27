@@ -245,7 +245,7 @@ function directTarget(p){
  const reverse=end!=='heart'&&!isPort(changed.a)&&isPort(changed.b);
  if(reverse){[changed.a,changed.b]=[changed.b,changed.a];changed.inv=!o.inv}
  if(supports(changed).length!==supports(o).length){delete changed.order;delete changed.lift;changed.group=newGroup()}
- const swapIndex=r=>isPort(r)&&r[0]===o.id?[r[0],1-r[1],1]:r;
+ const swapIndex=r=>isPort(r)&&r[0]===o.id?[r[0],namedHoles(o.k)?r[1]:F[o.k].length-1-r[1],1]:r;
  const next=dependencyOrder(doc.parts.map(q=>q===o?changed:reverse&&onPetal(q,o.id)?
   {...q,a:swapIndex(q.a),b:swapIndex(q.b)}:q));
  if(!next||!validArt(next)||!plateAnchors([changed]).every(boardRange)){

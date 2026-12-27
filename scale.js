@@ -91,7 +91,7 @@ function sizeDialog(){
   $('#scaleReadout').textContent=pct+'%';$('#realSize').textContent=sizeCaption(s.part);
   $('#scaleLess').disabled=pct===min;$('#scaleMore').disabled=pct===max;
   const ok=validArt(s.proposed),note=$('#sizeNote');
-  $('#useSize').disabled=!ok;note.hidden=ok&&o.k>=0;
+  $('#useSize').disabled=!ok;note.hidden=ok&&o.k>=0&&o.k<=10;
   note.textContent=ok?'自绘插片只预览，不加入打印':'当前长度够不到原扣孔，请调大或先移位';
   redraw()
  }

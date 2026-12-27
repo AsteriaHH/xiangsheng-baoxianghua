@@ -58,15 +58,16 @@ function update(save=true){
  const ink=colorTarget==='base'?doc.board:paint;
  $('#customColor').value=ink;$('#colorLabel').textContent=colorTarget==='base'?'底板颜色':colors.find(a=>a[1]===ink)?.[0]||ink.toUpperCase();
  $('#opacity').value=Math.round(inkAlpha*100);$('#alpha').textContent=$('#opacity').value+'%';
+ el('editSlots').hidden=!(tool<0&&sketches[-tool-1])||!!moving;
  const sk=libraryUnit+'-'+paint+customKeys().join();
  if($('#lib').dataset.key!==sk){
   $('#lib').dataset.key=sk;
-  $('#lib').innerHTML=[...customKeys(),...(libraryUnit===2?[1,4,3,5,2,0,6]:names.map((v,i)=>i))].map(i=>{ const name=names[i];
+  $('#lib').innerHTML=[...customKeys(),...(libraryUnit===2?[1,4,3,5,2,0,6]:names.slice(0,11).map((v,i)=>i))].map(i=>{ const name=names[i];
    if(isCenter(i)!==heart)return '';
    const y=heart?111:L[i]*17.5+8;
    let path=shapes[i].map(r=>'M'+r.map(p=>p.join(' ')).join(' L')+'Z').join('');
    return '<button data-part="'+i+'" title="'+name+(heart?'':' · '+(L[i]*PITCH).toFixed(2)+' mm')+'"><svg class="part" viewBox="-108 '+(-y)+' 216 '+(2*y)+'"><defs><linearGradient id="v'+i+'" x2=".25" y2="1"><stop stop-color="'+tint(paint,.91)+'"/><stop offset=".46" stop-color="'+tint(paint,1,6)+'"/><stop offset="1" stop-color="'+tint(paint,.86)+'"/></linearGradient></defs><path d="'+path+'" fill-rule="evenodd" fill="url(#v'+i+')" stroke="'+tint(paint,.82)+'" stroke-width="1"/></svg>'+name+tick+'</button>'
-  }).join('')+(heart?'':'<button class="upload" data-act="import">'+ico('ImageDown')+'导入线稿</button>')
+  }).join('')+'<button class="upload" data-act="import">'+ico('ImageDown')+(heart?'导入花心':'导入花瓣')+'</button>'
  }
  all('[data-part]').forEach(b=>{b.classList.toggle('on',+b.dataset.part===tool);b.setAttribute('aria-pressed',String(+b.dataset.part===tool));b.querySelector('svg').style.transform=flip&&+b.dataset.part===tool?'rotate(180deg)':''});
  all('[data-color]').forEach(b=>{let on=b.dataset.color===ink;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));b.innerHTML=on?ico('Check'):''});
@@ -108,13 +109,13 @@ function update(save=true){
 }
 function go(m){if(mode!==m){$('#toast').textContent='';cancel();resetView();mode=m;if(m==='view')pick(current()||doc.parts[0])}colorTarget='pieces';update(false)}
 function selectPart(i){
- if(mode==='grid'){if(moveUI?.direct){msg('改孔时保留原片，点取消后再换片');return}if(isCenter(i)!==isCenter(tool))cancel();if(radialSeed)cancel();tool=i;flip=false;update(false);return}
+ if(mode==='grid'){if(moveUI?.direct){msg('改孔时保留原片，点取消后再换片');return}if(moving&&doc.parts.some(q=>supports(q).some(([id,j])=>id===moving&&!F[i]?.[j]))){msg('新片缺少正在使用的叠插孔，请先移开上片');return}if(isCenter(i)!==isCenter(tool))cancel();if(radialSeed)cancel();tool=i;flip=false;update(false);return}
  let q=current();
  if(!q||isCenter(q.k)!==isCenter(i)){
   const other=doc.parts.find(o=>isCenter(o.k)===isCenter(i));if(other)pick(other);else{tool=i;flip=false;go('grid');return}
  }
  if(current().k===i&&affected().every(o=>o.k===i)){update(false);return}
- const list=affected();remember();list.forEach(o=>o.k=i);tool=i;repair();update()
+ const list=affected();if(doc.parts.some(q=>supports(q).some(([id,j])=>list.some(o=>o.id===id)&&!F[i]?.[j]))){msg('新片缺少正在使用的叠插孔，请先移开上片');return}remember();list.forEach(o=>o.k=i);tool=i;repair();update()
 }
 function setColor(c,mem=true){
  if(colorTarget==='base'){if(mem)remember();doc.board=c;update();return}
@@ -389,7 +390,8 @@ function runAction(a){
   case 'quickRadial':quickRadial();return;
   case 'radial':if(current()?.a.length===3)stackedOptions();else openRepeat(true);return;
   case 'confirmRing':confirmRing();return;
-  case 'import':$('#sketchFile').click();return;
+  case 'import':$('#sketchFile').dataset.heart=String(isCenter(tool));$('#sketchFile').click();return;
+  case 'editSlots':editSlots(tool);return;
   case 'front':case 'side':case 'back':case 'slant':resetCamera(a);resetView();break;
   case 'cancelMove':cancelMoving();return;
   case 'undo':case 'redo':historyMove(a==='redo');return;
@@ -551,8 +553,8 @@ function showRecipe(){
  const counts=new Map();for(const item of doc.parts)counts.set(item.group,(counts.get(item.group)||0)+1);
  const rows=doc.parts.map((o,i)=>{
   const geo=g.get(o.id),center=o.k>=7,upper=o.a.length>2;
-  const a=upper?'第'+nums.get(o.a[0])+'片 · '+(o.a[1]?'远':'近')+'孔':positionName(o.a);
-  const label=center?'中心 '+a:a+' 至 '+(isPort(o.b)?'第'+nums.get(o.b[0])+'片 · '+(o.b[1]?'远':'近')+'孔':positionName(o.b));
+  const a=upper?'第'+nums.get(o.a[0])+'片 · '+portName(o.a[1],find(o.a[0]).k):positionName(o.a);
+  const label=center?'中心 '+a:a+' 至 '+(isPort(o.b)?'第'+nums.get(o.b[0])+'片 · '+portName(o.b[1],find(o.b[0]).k):positionName(o.b));
   const extra=(center?'左右双导塞':(o.inv?'反向':'正向')+' · '+(geo.span*PITCH).toFixed(1)+' mm')+(scaleOf(o)!==1?' · '+Math.round(scaleOf(o)*100)+'%':'');
   return '<div class="recipeRow '+(o.id===selected?'chosen':'')+'"><button data-focus="'+o.id+'"><span class="chip" style="background:'+o.color+'">'+(i+1)+'</span><span><b>'+names[o.k]+'</b><small>'+unitLabels[unitOf(o)]+' · '+extra+'</small><span>'+label+'</span></span></button><div class="recipeMoves"><button class="outlined" data-move="'+o.id+'">改孔</button>'+(!center&&counts.get(o.group)>1?'<button data-move="'+o.id+'" data-set="1" class="text">整组 ×'+counts.get(o.group)+'</button>':'')+'</div></div>'
  }).join('');

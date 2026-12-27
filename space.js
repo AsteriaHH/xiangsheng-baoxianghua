@@ -175,7 +175,7 @@ function renderSpace(cv,doc,opt={}){
  ctx.setTransform(1,0,0,1,0,0);ctx.putImageData(mem.img,0,0);
  if(opt.bg){ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=opt.bg;ctx.fillRect(0,0,w,h);ctx.restore()}
  return {geo,dx,dy,unit,portPixel(o,j){
-  const t=portFractions(o)[j],p=o.coord(t);
+  const t=portFractions(o)[j],p=o.coord(t,portOffset(o,j));
   const x=p[0]-center[0],y=p[1]-center[1],zz=p[2]+clearance.get(o.id)(t)-center[2];
   return [dx+unit*(x*ax+y*ay+zz*az),dy-unit*(x*bx+y*by+zz*bz)]
  },hit(x,y){return geo.get(owner[Math.floor(y)*w+Math.floor(x)])}}

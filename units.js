@@ -221,6 +221,7 @@ function fillCircle(seed,n,c,gs,occupied){
   if(stacked){
    const j=seed.a[1];let best=.78;
    for(const p of parents){
+    if(!p.holes[j])continue;
     const err=dist(p.holes[j],start);
     if(err<best){best=err;a=[p.id,j,1]}
    }
@@ -229,6 +230,7 @@ function fillCircle(seed,n,c,gs,occupied){
     const dest=rotate(reference.end),index=seed.b[1],lvl=gs.get(seed.b[0]).level;
     let gap=.78;
     for(const p of gs.values())if(p.k<7&&p.level===lvl&&p.id!==seed.b[0]&&(!seed.unitId||seed.unitId===p.unitId)){
+     if(!p.holes[index])continue;
      const err=dist(p.holes[index],dest);
      if(err<gap){gap=err;b=[p.id,index,1]}
     }
