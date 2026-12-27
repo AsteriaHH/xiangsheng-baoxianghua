@@ -697,16 +697,8 @@ nav [data-act=print]{color:#714f98;background:#f4eff9}
 #holeKey.picking #usedKey:before{line-height:13px;width:13px;height:13px}
 #holeKey [data-act=marks]:disabled{opacity:1}
 .portOptions button span:nth-child(2){white-space:normal}
-.pieceSizing .seg button{height:31px;font-size:.85rem}
-.pieceSizing canvas{width:100%;display:block;max-height:36dvh;object-fit:contain;background:var(--tab);border-radius:12px;margin:14px 0}
-#scaleReadout{font-size:1.45rem;color:var(--accent)}
-#realSize{font-size:.88rem}
-.sizeSlider,.sizeLimits{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
-.sizeSlider button{width:36px;height:34px;padding:0}
-.sizeSlider input{flex:1;min-width:0;accent-color:var(--accent)}
-.sizeLimits{font-size:.8rem;color:var(--dim);margin:4px 6px 14px}
-#dialogBody #sizeNote,#dialogBody #bedHelp{font-size:.86rem;line-height:1.65;color:var(--dim)}
-#dialogBody #sizeNote.jobAlert,.bedStats #bedFit.over{color:#a66072}
+#dialogBody #bedHelp{font-size:.86rem;line-height:1.65;color:var(--dim)}
+.bedStats #bedFit.over{color:#a66072}
 .bedLayout{display:grid;grid-template-columns:minmax(0,1fr) 238px;gap:22px;align-items:center;margin-top:15px}
 #bedCanvas{width:100%;max-width:62dvh;display:block;justify-self:center}
 .bedStats{font-variant-numeric:tabular-nums;min-width:0}
@@ -730,4 +722,168 @@ nav [data-act=print]{color:#714f98;background:#f4eff9}
  #bedFit{margin-top:5px}
  .bedView .molds button{font-size:.81rem}
  #dialogBody #bedHelp{font-size:.79rem;line-height:1.5;margin-block:4px 10px}
+}
+
+/* Resize in place using the main canvas, including the original 3D camera. */
+.sizing #pile,.sizing #dock,.sizing .guideRing{display:none!important}
+.sizing .worktop [inert]{opacity:.48}
+#sizeBar{width:min(100%,610px);display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;position:relative;border-radius:14px;padding:8px 13px 10px;background:#fff;box-shadow:0 3px 12px #54466a0d,0 0 0 1px #47392610;font-variant-numeric:tabular-nums}
+.sizeTop,.sizeSlider,.sizeActions{display:flex;align-items:center;gap:8px;min-width:0}
+.sizeTop{grid-column:1/-1;white-space:nowrap}
+#sizeLabel{font-size:.88rem;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+#sizeBar .seg{padding:2px;gap:2px}
+#sizeBar button{height:32px;padding:0 10px;font-size:.84rem}
+#sizeBar .seg button{height:28px}
+#realSize{margin-left:auto;font-size:.86rem;color:var(--dim)}
+#scaleReadout{color:var(--accent);width:3.4em;text-align:right;font-size:1.16rem}
+#sizeBar .sizeSlider button{width:32px;padding:0;font-size:1.05rem}
+.sizeSlider input{flex:1;min-width:0;height:30px;margin:0;cursor:pointer;accent-color:var(--accent);touch-action:none}
+#compareSize{touch-action:none;user-select:none;-webkit-touch-callout:none}
+#compareSize[aria-pressed=true]{background:var(--light);color:var(--accent)}
+#sizeNote{position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);max-width:100%;width:max-content;padding:6px 12px;color:#974a68;background:#fff5f8;border-radius:9px;font-size:.8rem}
+.viewcontrols [data-act=wear]{gap:0}
+.viewcontrols [data-act=wear] svg{margin-right:5px}
+@container (max-width:840px){
+ .viewcontrols [data-act=wear] span{display:none}
+ .worktop{padding-inline:13px}
+ .modes button,.viewcontrols button{padding-inline:8px;gap:4px}
+}
+@container (max-width:715px){
+ .viewcontrols svg,.modes svg{display:none}
+ .modes button,.viewcontrols button{padding-inline:6px}
+}
+@container (max-width:555px){
+ #sizeBar{gap:3px 6px;padding:6px 8px;grid-template-columns:1fr}
+ #sizeBar button{font-size:12px;height:29px;padding-inline:7px}
+ #sizeBar .seg button{height:25px}
+ #scaleReadout{font-size:1rem}
+ .sizeTop{gap:5px}
+ .sizeActions{justify-content:space-between;gap:5px}
+ #sizeLabel,#realSize{font-size:12px}
+ .modes button,.viewcontrols button{padding-inline:4px;font-size:12px}
+ .viewcontrols .portBadge{display:none}
+ .worktop{padding-inline:6px;gap:4px}
+}
+@container (max-width:430px){
+ .worktop .modes,.viewcontrols{padding:2px}
+ .modes button,.viewcontrols button{padding-inline:3px}
+ .viewcontrols button[data-act=boardColors]{height:16px;width:16px;margin-inline:1px}
+ .modes button{gap:0}
+}
+@container (max-width:390px){
+ .worktop{padding-inline:4px}
+ .viewcontrols button,.modes button{font-size:11.5px;padding-inline:2px}
+ #sizeBar button{padding-inline:6px}
+}
+@container (max-width:357px){
+ .worktop .modes,.viewcontrols{gap:0;padding:1px}
+ .modes button,.viewcontrols button{font-size:11px;padding-inline:2px}
+ #sizeLabel{display:none}
+}
+
+
+/* Front fitting stage, with a constant physical scale for each view. */
+dialog:has(#wear){width:fit-content;max-width:96vw;max-height:95dvh;padding:21px}
+dialog:has(#wear) .dialogHead{top:-21px}
+#wear{display:grid;grid-template-columns:min(49dvh,46vw,528px) 268px;align-items:center;gap:24px}
+.wearPhoto{position:relative;border-radius:12px;overflow:hidden;background:var(--tab)}
+#wearCanvas{width:100%;height:auto;display:block;touch-action:none;user-select:none;cursor:grab}
+#wearCanvas.held{cursor:grabbing}
+#wearCanvas:focus-visible{outline-offset:-3px}
+#wearLoading{position:absolute;inset:45% 0 auto;text-align:center;font-size:.85rem;color:var(--dim)}
+#wearRule{position:absolute;bottom:4%;left:6%;font:500 11px/1.7 sans-serif;white-space:nowrap;display:flex;justify-content:center;border-bottom:1px solid;pointer-events:none;color:#524b63}
+#wearRule:before,#wearRule:after{content:"";position:absolute;height:5px;width:1px;background:currentColor;bottom:0}
+#wearRule:before{left:0}#wearRule:after{right:0}
+.wearTools{font-size:.9rem;font-variant-numeric:tabular-nums;min-width:0}
+.wearHead,.wearChecks,.wearSub,.wearAngle,#wearSpots{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.wearHead strong{font-size:1.12rem}
+.wearMeta,.wearSub span,.wearSub output,.wearTools small{font-size:.81rem;color:var(--dim)}
+.wearMeta{margin:4px 0 13px}
+.wearTools .seg button{flex:1;padding:0 4px}
+.wearSub{border-top:1px solid var(--bd);margin:17px 0 10px;padding-top:17px}
+.wearChecks{margin-top:10px}
+.wearChecks label{font-size:.84rem;display:flex;align-items:center;gap:6px;cursor:pointer;padding:3px}
+.wearChecks input{accent-color:var(--accent);margin:0;width:15px;height:15px}
+#wearSpots button{background:var(--light);color:var(--accent);height:34px;flex:1;font-size:.85rem}
+#wearSpots button:hover{background:#e9dff6}
+.wearAngle{margin:12px 0 18px;font-size:.85rem}
+.wearAngle input{flex:1;min-width:0;accent-color:var(--accent);height:26px;cursor:pointer}
+.wearAngle output{width:3.3em;text-align:right}
+#wearSave{width:100%}
+.wearTools small{display:block;text-align:center;font-size:.75rem;margin-top:9px}
+.optrow:has([data-act=wear]){flex-wrap:wrap}
+@media (max-height:730px){
+ .wearSub{margin:10px 0 6px;padding-top:8px}
+ .wearAngle{margin:6px 0 10px}
+ .wearMeta{margin:2px 0 8px}
+ #wear{gap:15px}
+ .wearTools .seg button{height:29px}
+}
+@media (max-width:670px) and (orientation:portrait),(max-width:540px){
+ dialog:has(#wear){width:min(94vw,440px);padding:13px}
+ dialog:has(#wear) .dialogHead{top:-13px;padding-bottom:8px}
+ #wear{display:flex;flex-direction:column;gap:9px}
+ .wearPhoto{width:min(100%,31dvh,max(133px,calc((95dvh - 395px)/1.5)));max-width:100%}
+ .wearTools{width:100%;display:grid;grid-template-columns:1fr 110px;gap:6px 9px;align-items:center}
+ .wearTools>*{grid-column:1/-1}
+ .wearHead strong{font-size:.98rem}
+ .wearMeta{display:none}
+ .wearSub{margin:1px 0 0;border:none;padding:0}
+ .wearChecks{margin-top:0}
+ .wearTools .seg button,#wearSpots button{height:29px;font-size:.81rem}
+ #wearSpots{gap:4px}
+ .wearAngle{grid-column:1;margin:0;gap:2px}
+ #wearSave{grid-column:2;height:34px;font-size:.82rem;padding:0 6px;gap:3px}
+ .wearTools small{margin:0;font-size:11px}
+}
+@media (max-width:370px){
+ .wearTools{grid-template-columns:1fr 84px}
+ #wearSave svg{display:none}
+}
+@media (max-height:535px) and (min-width:541px){
+ dialog:has(#wear){padding:12px}
+ dialog:has(#wear) .dialogHead{top:-12px;padding-bottom:5px}
+ #wear{align-items:start;grid-template-columns:min(46dvh,42vw) 240px}
+ .wearPhoto{position:sticky;top:35px}
+ #wearRule{left:11%}
+}
+.wearMotion{display:flex;align-items:center;gap:12px;margin:10px 0}
+.wearMotion .seg{flex:1}
+.wearMotion .seg button{font-size:.83rem;gap:4px}
+.wearMotion svg{width:15px;height:15px}
+@media(max-width:670px) and (orientation:portrait),(max-width:540px){
+ .wearMotion{margin:0;gap:9px}
+ .wearMotion .seg button{height:27px}
+}
+
+.wearOutputs,.cutLinks,.cutKey{display:flex;align-items:center;gap:8px}
+.wearOutputs button,.cutLinks button,#cutApply{font-size:.87rem;flex:1;padding-inline:9px}
+#wearCut,.cutLinks button{color:var(--accent);border-color:#e4dbee}
+#wearCut{background:var(--light);border-color:transparent}
+#wearSave{flex:1.24}
+.cutTools,.cutView .wearTools{display:none}
+.cutView .cutTools{display:block;width:100%;font-size:.9rem}
+.cutTools .wearAngle{margin-block:15px}
+.cutTools .wearAngle output{width:3.9em;white-space:nowrap}
+.cutTools .seg button{flex:1}
+.cutTools .wearMeta{display:block;margin-bottom:12px}
+.cutReadout{display:grid;gap:5px;background:var(--tab);border-radius:10px;padding:13px;font-size:.84rem;line-height:1.5;font-variant-numeric:tabular-nums}
+.cutReadout b{font-size:.92rem;color:var(--accent)}
+.cutReadout b.blocked,#cutLimit{color:#a2516d}
+#cutLimit:empty{display:none}
+.cutKey{gap:16px;margin:10px 0 16px;color:var(--dim);font-size:13px}
+.cutKey span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;background:#e995ad;border-radius:3px}
+.cutKey span+span:before{background:#ffe6a6;border-radius:50%;box-shadow:0 0 0 1px #976025}
+#cutApply{width:100%;margin:9px 0}
+.cutTools small{display:block;color:var(--dim);line-height:1.5}
+.molds.depth:has([data-cut="4"]){grid-template-columns:repeat(5,1fr)}
+@media(max-width:670px) and (orientation:portrait),(max-width:540px){
+ .wearTools .wearAngle,.wearOutputs{grid-column:1/-1}
+ .wearOutputs button,#wearSave,.cutLinks button,#cutApply{height:32px;font-size:.83rem}
+ .wearPhoto{width:min(100%,30dvh,max(130px,calc((95dvh - 428px)/1.5)))}
+ .cutTools .wearMeta{margin:0 0 6px}
+ .cutTools .seg button{height:27px}
+ .cutTools .wearAngle,.cutKey,#cutApply{margin-block:5px}
+ .cutReadout{padding:8px 12px;gap:2px;font-size:13px}
+ .cutTools small{font-size:11px}
 }

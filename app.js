@@ -238,13 +238,15 @@ function draw(){
  }
  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
  const editing=mode==='grid',opt={fit:editing||base?(cv.clientWidth<490?.79:.875):.88,base:editing||base,tilt:!editing&&tilt,pan,zoom,fade:find(moving),fadeSet:isSetMove()?moveUI.plan.follows:null,highlight:editing?[]:hot};
+ const scene=sizing?sizeScene(opt,w,h):doc;
  if(opt.tilt){
-  opt.fast=rotating;opt.pan=pan.map(t=>t*dpr/2);layer=renderSpace(cv,doc,opt)
+  opt.fast=rotating;opt.pan=pan.map(t=>t*dpr/2);layer=renderSpace(cv,scene,opt)
  }else if(editing)layer=editorBackdrop(cv,w,h,opt);
- else layer=render(cv,doc,opt);
+ else layer=render(cv,scene,opt);
  stage=null;
  if(opt.base&&!opt.tilt&&zoom===1&&!pan.some(Boolean))dimensions(cv.getContext('2d'),doc,layer,w,h,dpr);
  if(!editing){
+  if(sizing)return;
   previewTargets();
   if(showMarks&&base&&!tilt){
    const ctx=cv.getContext('2d');
@@ -330,7 +332,7 @@ function showHelp(){
 }
 function exportArt(){
  if(!doc.parts.length&&!base&&mode!=='grid'){msg('先添加插片再导出');return}
- dialog('导出效果图','<img alt="导出预览" id="exportImg"><div class="optrow"><label><input type="checkbox" id="exportBase" '+(base||mode==='grid'?'checked':'')+' '+(doc.parts.length?'':'disabled')+'>包含底板</label><label id="dimOpt"><input type="checkbox" id="dimExport">标注尺寸</label><label><input type="checkbox" id="clearBg" checked>透明背景</label></div><div class="optrow"><span>2400 × 2400 px</span><a id="save" class="primary" download="相生-'+$('#title').textContent+'.png">'+ico('Download')+'下载 PNG</a></div>');
+ dialog('导出效果图','<img alt="导出预览" id="exportImg"><div class="optrow"><label><input type="checkbox" id="exportBase" '+(base||mode==='grid'?'checked':'')+' '+(doc.parts.length?'':'disabled')+'>包含底板</label><label id="dimOpt"><input type="checkbox" id="dimExport">标注尺寸</label><label><input type="checkbox" id="clearBg" checked>透明背景</label></div><div class="optrow"><button data-act="wear" class="text">面料上身预览</button><span>2400 × 2400 px</span><a id="save" class="primary" download="相生-'+$('#title').textContent+'.png">'+ico('Download')+'下载 PNG</a></div>');
  const c=document.createElement('canvas');c.width=c.height=2400;
  function regen(){
   let clear=$('#clearBg').checked,img=$('#exportImg');
@@ -392,6 +394,7 @@ function runAction(a){
   case 'help':showHelp();return;
   case 'close':modal.close();return;
   case 'partSize':sizeDialog();return;
+  case 'wear':wearPreview();return;
   case 'bed':bedPreview();return;
   case 'print':printMenu();return;
   case 'export':exportArt();return;
@@ -452,8 +455,8 @@ cv.onpointerdown=e=>{
  if(e.button!==0||!layer)return;
  cv.setPointerCapture(e.pointerId);const pt=pixel(e);
  if(mode==='grid'&&pointers.size===0){hover=gridCoord(pt);redraw()}
- const hitPort=mode==='view'&&!e.shiftKey?previewHit(pt,e.pointerType!=='mouse'):null;
- const grabbed=mode==='view'&&!tilt&&!e.shiftKey&&!hitPort?find(layer.hit(...pt)?.id):null;
+ const hitPort=!sizing&&mode==='view'&&!e.shiftKey?previewHit(pt,e.pointerType!=='mouse'):null;
+ const grabbed=!sizing&&mode==='view'&&!tilt&&!e.shiftKey&&!hitPort?find(layer.hit(...pt)?.id):null;
  pointers.set(e.pointerId,{pt,origin:pt,client:[e.clientX,e.clientY],start:[e.clientX,e.clientY],moved:false,hitPort,grabbed});if(pointers.size>1)pointers.forEach(v=>{v.moved=true;v.grabbed=null})
 };
 cv.onpointermove=e=>{
@@ -486,6 +489,7 @@ cv.onpointermove=e=>{
   obj.pt=p
  }else if(mode==='grid'){hover=gridCoord(p);redraw()}
  else{
+  if(sizing){cv.style.cursor='grab';return}
   const s=previewHit(p),key=s?.key||null;
   if(portHover!==key){portHover=key;redraw()}
   cv.style.cursor=s?s.valid?'copy':'pointer':layer.hit(...p)?'pointer':'grab'
@@ -495,7 +499,7 @@ cv.onpointerup=e=>{
  const obj=pointers.get(e.pointerId);pointers.delete(e.pointerId);
  cv.style.cursor=mode==='grid'?'crosshair':'grab';
  if(rotating){rotating=false;redraw()}
- if(!obj||!layer)return;
+ if(!obj||!layer||sizing)return;
  const p=pixel(e);
  if(obj.moved){if(obj.grabbed){poseMove(obj.grabbed,[p[0]-obj.origin[0],p[1]-obj.origin[1]]);redraw()}return}
  if(mode==='grid'){if(!holeCache)draw();gridTap(gridCoord(p),e.pointerType==='touch'||e.pointerType==='pen');return}
@@ -514,6 +518,11 @@ cv.onpointercancel=cv.onlostpointercapture=e=>{if(pointers.delete(e.pointerId)){
 cv.onpointerleave=e=>{if(portHover){portHover=null;redraw()}if(e.pointerType==='mouse'&&hover){hover=null;redraw()}};
 cv.addEventListener('wheel',e=>{e.preventDefault();magnify(Math.exp(-clamp(e.deltaY,-120,120)*.0028),...pixel(e))},{passive:false});
 window.addEventListener('keydown',e=>{
+ if(sizing){
+  if(e.key==='Escape')$('#cancelSize').click();
+  if(e.key==='Enter'&&e.target.id==='scaleValue')$('#useSize').click();
+  return
+ }
  if(modal.open||e.target.matches('input,textarea,select'))return;
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();historyMove(e.shiftKey)}
  else if(e.key==='Escape'){if(moving)cancelMoving();else{cancel();update(false)}}

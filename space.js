@@ -3,9 +3,10 @@
 const identity=[1,0,0,0,1,0,0,0,1];
 let orbit=identity.slice(),rotating=false;
 function product(a,b){return a.map((v,i)=>{const r=i-i%3,c=i%3;return a[r]*b[c]+a[r+1]*b[c+3]+a[r+2]*b[c+6]})}
-function spin(dx,dy,twist=0){
+function spin(dx,dy,twist=0){orbit=rotateView(orbit,dx,dy,twist)}
+function rotateView(view,dx,dy,twist=0){
  let a=Math.sin(dx),b=Math.cos(dx),c=Math.sin(dy),d=Math.cos(dy),e=Math.cos(twist),f=Math.sin(twist);
- orbit=product([e,-f,0,f,e,0,0,0,1],product([b,0,a,a*c,d,-b*c,-a*d,c,b*d],orbit))
+ return product([e,-f,0,f,e,0,0,0,1],product([b,0,a,a*c,d,-b*c,-a*d,c,b*d],view))
 }
 function resetCamera(side='slant'){
  orbit=identity.slice();
@@ -70,12 +71,13 @@ function solidParts(doc,board){
  let radius=.1;
  for(const obj of pieces)for(let j=0;j<obj.p.length;j+=3)radius=Math.max(radius,Math.hypot(obj.p[j]-center[0],obj.p[j+1]-center[1],obj.p[j+2]-center[2]));
  if(board||!pieces.length)radius=Math.max(radius,Math.hypot(doc.size+.14,nRows(doc)+.14)*.50);
- return cachedAssembly={key,geo,pieces,center,radius,tile,clearance}
+ return cachedAssembly={key,geo,pieces,center,radius,tile,clearance,depth:maxZ-minZ}
 }
 const spaceBuffer={};
 function renderSpace(cv,doc,opt={}){
- const {geo,pieces,center,radius,tile,clearance}=solidParts(doc,opt.base),w=cv.width,h=cv.height,ctx=cv.getContext('2d'),N=w*h;
- const unit=Math.min(w,h)*.47*(opt.zoom||1)/radius,dx=w*.5+(opt.pan?.[0]||0),dy=h*.5+(opt.pan?.[1]||0);
+ const model=solidParts(doc,opt.base),{geo,pieces,tile,clearance}=model;
+ const {center,radius}=opt.camera||model,w=cv.width,h=cv.height,ctx=cv.getContext('2d'),N=w*h;
+ const unit=opt.unit??Math.min(w,h)*.47*(opt.zoom||1)/radius,dx=w*.5+(opt.pan?.[0]||0),dy=h*.5+(opt.pan?.[1]||0);
  const mem=opt.export?{}:spaceBuffer;
  if(mem.w!==w||mem.h!==h){
   mem.w=w;mem.h=h;mem.img=ctx.createImageData(w,h);mem.z=new Float32Array(N);mem.owner=new Int32Array(N);
@@ -83,7 +85,7 @@ function renderSpace(cv,doc,opt={}){
  }
  const z=mem.z,owner=mem.owner,pixels=mem.rgb;
  z.fill(-1e6);owner.fill(-1);pixels.fill(0);
- const [ax,ay,az,bx,by,bz,cx,cy,cz]=orbit;
+ const [ax,ay,az,bx,by,bz,cx,cy,cz]=opt.orbit||orbit;
  let px,py,pz,shade,r,g,b,id,A;
  // Paint after a per-pixel depth test. Front and rear faces of one translucent piece count once.
  function face(i,j,k,wall){

@@ -1,9 +1,13 @@
 'use strict';
-const silhouettes=['方整','团圆','八角','八瓣'];
+const silhouettes=['方整','团圆','八角','八瓣','裁片'];
 const brocades=['素面','莲瓣','如意云头','联珠','菱锦'];
 const plainPlate=()=>({cut:0,print:0,ink:'#9a83c7',scale:13,marks:{}});
 function plateCell(d,x,y){
- const cut=d.design?.cut;
+ let cut=d.design?.cut;
+ if(cut===4){
+  if(d.design.trim?.[x+','+y])return false;
+  cut=d.design.basis
+ }
  if(!cut)return true;
  const w=d.size,h=nRows(d),u=(x+(w%2?0:.5))*2/w,v=(y-(h%2?0:.5))*2/h;
  const a=Math.abs(u),b=Math.abs(v);
@@ -110,15 +114,16 @@ function portRadii(a){
   return .375
  })
 }
-function plateMenu(){
+function plateMenu(advice=null){
  const d={...doc,design:copy(doc.design||plainPlate())},a=d.design;
+ if(advice)Object.assign(a,advice,{cut:4});
  a.closed??={};a.profile??=0;a.gauge??=3.8;a.tpu=!!a.tpu;
  const opts=(list,key)=>list.map((s,i)=>'<button data-'+key+'="'+i+'">'+s+'</button>').join('');
  dialog('底板设计','<div class="arrange plate"><div class="sample"><canvas id="cloth" width="980" height="980" aria-label="底板与孔位预览"></canvas>'+
  '<div id="mapZoom" hidden><button id="mapMinus" aria-label="缩小底板">'+ico('Minus')+'</button><button id="mapFit">100%</button><button id="mapPlus" aria-label="放大底板">'+ico('Plus')+'</button></div><p id="plateInfo"></p></div>'+
  '<div class="plateOpts"><div class="molds plateTabs">'+opts(['外形与颜色','设计孔形','绘制孔位'],'platepage')+'</div>'+
  '<section id="plateStyle"><h3>底板材质</h3><div class="molds platePair">'+opts(['彩色面料','TPU 单色'],'material')+'</div>'+
- '<h3>底板外形</h3><div class="molds depth">'+opts(silhouettes,'cut')+'</div>'+
+ '<h3>底板外形</h3><div class="molds depth">'+opts(silhouettes.slice(0,a.trim?5:4),'cut')+'</div>'+
  '<div id="inkPattern"><h3>底板纹样</h3><div class="molds weaving">'+opts(brocades,'print')+'</div></div>'+
  '<div class="weaveColors"><label>底色<input type="color" id="ground"></label><label id="otherInk">纹样色<input type="color" id="accentInk"></label><button id="inkSwap" class="text">'+ico('RefreshCcw')+'对调</button><small id="tpuHint">仅底板用单色，插片可自由配色</small></div>'+
  '<div class="repeatSize"><label for="repeatScale">纹样大小</label><input type="range" id="repeatScale" min="7" max="29" step="2"><output id="pitchInk"></output></div>'+
@@ -158,6 +163,7 @@ function plateMenu(){
   $('#repeatScale').disabled=!a.print;$('#pitchInk').textContent=a.print?(a.scale*PITCH).toFixed(1)+' mm':'—';
   $('#plateInfo').textContent=(a.tpu?'TPU · ':'')+measure(d)+' · '+count+' 孔';
   $('#plateApply').disabled=!!missing.length||!count;
+  if(advice)$('#plateApply').textContent=a.cut===4?'应用修边，可撤销':'应用底板';
   $('#cutNote').classList.toggle('warn',!!missing.length||!count||locked);
   $('#clearInk').disabled=!Object.keys(a.marks).length;
   $('#backMap').disabled=!mapSteps.length;$('#allMap').disabled=!customLayout(d);

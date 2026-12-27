@@ -86,7 +86,7 @@ const rawShape=k=>shapes[k].reduce((p,r)=>poly(p,r),new Path2D());
 
 const boardMemo={};
 function boardpath(d){
- const {w,h,l,r,b,t}=boardBounds(d),key=JSON.stringify([w,h,d.design?.cut||0,d.design?.closed,d.design?.profile,d.design?.gauge,d.design?.radii]);
+ const {w,h,l,r,b,t}=boardBounds(d),key=JSON.stringify([w,h,d.design?.cut||0,d.design?.basis,d.design?.trim,d.design?.closed,d.design?.profile,d.design?.gauge,d.design?.radii]);
  if(boardMemo[key])return boardMemo[key];
  const p=new Path2D(),edge=[],opening=poly(new Path2D(),portShape(d.design||{}));
  for(let side=0;side<4;side++){
