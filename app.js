@@ -332,7 +332,7 @@ function showHelp(){
 }
 function exportArt(){
  if(!doc.parts.length&&!base&&mode!=='grid'){msg('先添加插片再导出');return}
- dialog('导出效果图','<img alt="导出预览" id="exportImg"><div class="optrow"><label><input type="checkbox" id="exportBase" '+(base||mode==='grid'?'checked':'')+' '+(doc.parts.length?'':'disabled')+'>包含底板</label><label id="dimOpt"><input type="checkbox" id="dimExport">标注尺寸</label><label><input type="checkbox" id="clearBg" checked>透明背景</label></div><div class="optrow"><button data-act="wear" class="text">面料上身预览</button><span>2400 × 2400 px</span><a id="save" class="primary" download="相生-'+$('#title').textContent+'.png">'+ico('Download')+'下载 PNG</a></div>');
+ dialog('导出效果图','<img alt="导出预览" id="exportImg"><div class="optrow"><label><input type="checkbox" id="exportBase" '+(base||mode==='grid'?'checked':'')+' '+(doc.parts.length?'':'disabled')+'>包含底板</label><label id="dimOpt"><input type="checkbox" id="dimExport">标注尺寸</label><label><input type="checkbox" id="clearBg" checked>透明背景</label></div><div class="optrow outputKinds"><button data-act="shot">实物效果图</button><button data-act="wear">面料上身预览</button></div><div class="optrow"><span>2400 × 2400 px</span><a id="save" class="primary" download="相生-'+$('#title').textContent+'.png">'+ico('Download')+'下载 PNG</a></div>');
  const c=document.createElement('canvas');c.width=c.height=2400;
  function regen(){
   let clear=$('#clearBg').checked,img=$('#exportImg');
@@ -398,6 +398,7 @@ function runAction(a){
   case 'bed':bedPreview();return;
   case 'print':printMenu();return;
   case 'export':exportArt();return;
+  case 'shot':studioPreview();return;
   case 'parts':case 'color':activeTab=a;break;
   case 'hearts':case 'petals':case 'accents':chooseUnit(['hearts','petals','accents'].indexOf(a));return;
   case 'units':unitsMenu();return;

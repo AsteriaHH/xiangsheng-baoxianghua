@@ -887,3 +887,18 @@ dialog:has(#wear) .dialogHead{top:-21px}
  .cutReadout{padding:8px 12px;gap:2px;font-size:13px}
  .cutTools small{font-size:11px}
 }
+.outputKinds button{flex:1;color:var(--accent);background:var(--light);height:38px;font-size:.87rem}
+.studioShot{display:grid;grid-template-columns:minmax(0,1fr) 255px;gap:20px;align-items:center}
+#shot{width:100%;max-width:70dvh;display:block;border-radius:12px;justify-self:center}
+.shotTools{display:grid;gap:12px;font-size:.9rem}
+.shotTools .seg button{flex:1;padding:0 5px}
+.shotTools label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.shotTools input{accent-color:var(--accent)}
+.shotTools small{line-height:1.6;color:var(--dim)}
+@media(max-width:670px){
+ .studioShot{grid-template-columns:1fr;gap:12px}
+ #shot{max-width:min(42dvh,370px)}
+ .shotTools{gap:7px}
+ .shotTools .seg button{height:29px}
+ .optrow:has(#save){flex-wrap:wrap}
+}

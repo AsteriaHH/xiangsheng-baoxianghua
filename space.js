@@ -171,6 +171,7 @@ function renderSpace(cv,doc,opt={}){
    if(mult!==1)pixels[i]=(orig&0xff000000)|(Math.min(255,(orig>>16&255)*mult)<<16)|(Math.min(255,(orig>>8&255)*mult)<<8)|Math.min(255,(orig&255)*mult)
   }
  }
+ if(opt.studio)opt.studio(mem);
  ctx.setTransform(1,0,0,1,0,0);ctx.putImageData(mem.img,0,0);
  if(opt.bg){ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=opt.bg;ctx.fillRect(0,0,w,h);ctx.restore()}
  return {geo,dx,dy,unit,portPixel(o,j){
