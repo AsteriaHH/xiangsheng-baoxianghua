@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#faf9fc"><title>相生 · 宝相花工坊</title>
+<meta name="description" content="自由选孔，叠插花瓣，搭配颜色，创作与导出自己的宝相花。">
+<link rel="icon" href="mark.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+ <div class="brand"><img src="mark.svg" alt="" width="40" height="40"><b>相生</b><i></i><h1>宝相花工坊</h1></div>
+ <div class="quick">
+  <div class="rollTools"><button data-act="roll" data-ico="Dices"><span id="rollName">随机一朵</span></button><button data-act="rollOpts" data-ico="SlidersHorizontal" aria-haspopup="dialog" aria-label="随机一朵的成型方式和花瓣层数" title="成型方式和花瓣层数"></button></div>
+  <button data-act="arrange" data-ico="LayoutGrid">面料排花</button>
+  <button data-act="design" aria-label="底板设计" title="选择外形与纹样，手绘底板" data-ico="SwatchBook"><span>底板</span>设计</button>
+  <button data-act="boardSize" aria-label="调整底板大小" title="调整底板大小"><span data-ico="Ruler"></span><span id="measure"></span><span data-ico="ChevronDown"></span></button>
+ </div>
+ <nav>
+  <button data-act="undo" aria-label="撤销" title="撤销 (⌘Z)" class="icon" data-ico="Undo2"></button>
+  <button data-act="redo" aria-label="重做" title="重做 (⇧⌘Z)" class="icon" data-ico="Redo2"></button>
+  <i></i><button data-act="reset" data-ico="RotateCcw" title="重置选孔或作品" aria-label="重置"><span>重置</span></button>
+  <button data-act="new" data-ico="FilePlus2" aria-label="新建作品"><span>新建</span></button>
+  <button data-act="help" data-ico="CircleHelp" aria-label="使用说明"><span>使用说明</span></button>
+  <button data-act="print" title="3D 打印" aria-label="3D 打印" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 13h12v8H6zM17 10.5h1"/></svg><span>3D 打印</span></button>
+  <button data-act="export" class="primary" data-ico="Download" aria-label="导出效果图"><span>导出效果图</span></button>
+ </nav>
+</header>
+<main>
+ <aside class="left" data-panel="parts">
+  <div class="panelhead"><h2>插片库</h2><button data-act="flip" class="text" data-ico="RefreshCcw">翻转</button></div>
+  <div class="seg libmode"><button data-act="hearts">花心</button><button data-act="petals">主瓣单元</button><button data-act="accents">辅饰单元</button></div>
+  <div class="unitBar"><button data-act="units" data-ico="Layers2">花形拆分</button><button data-act="tidy" data-ico="Flower2">规整</button></div><div class="lib" id="lib"></div><input id="sketchFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+  <div class="partfooter"><button data-act="add" class="outlined" data-ico="Plus">添加插片</button>
+  <div class="summary" id="summary"></div></div>
+ </aside>
+ <section class="studio">
+  <div class="worktop">
+   <div class="seg modes"><button data-act="view" data-ico="Flower2">效果预览</button><button data-act="grid" data-ico="Grid3x3">自由选孔</button></div>
+   <div class="viewcontrols">
+    <button data-act="tilt" data-ico="Orbit">3D 旋转</button>
+    <button hidden data-act="boardColors" aria-label="底板配色" title="底板配色"></button><button data-act="base" data-ico="Layers">底板</button>
+   </div>
+   <div class="gridcontrols" hidden>
+    <button data-act="size" aria-label="切换底板尺寸"></button>
+    <button data-act="sym" aria-label="重复方式"></button>
+   </div>
+  </div>
+  <div id="holeKey" hidden><button data-act="marks" aria-pressed="false"><span id="usedKey"></span></button><span id="freeKey">可选</span><span id="blockedKey" hidden>不可选</span><span id="editKey">改孔中</span><span id="slotKey">叠插孔</span><button data-act="detail" title="放大选孔或查看全板" hidden>放大选孔</button></div>
+  <div class="play">
+   <div class="orient" hidden><button data-act="front">正面</button><button data-act="side">侧面</button><button data-act="back">背面</button><button data-act="slant">重置视角</button></div><div class="guideRing"></div>
+   <canvas id="art" aria-label="宝相花画布，点选花瓣或花心进行搭配" tabindex="0"></canvas>
+   <button id="empty" data-act="add" hidden><span data-ico="Plus"></span>开始搭花</button>
+   <div id="hint" role="status" hidden></div><div id="holeTip" role="status" hidden></div>
+  </div>
+  <div class="workfooter">
+   <div id="slotPicker" hidden><select id="slotSource" aria-label="选择作为下片的花瓣"></select><button id="useNear">近孔</button><button id="useFar">远孔</button></div><div id="pile" hidden></div><div class="dock" id="dock"></div>
+   <div class="footline">
+    <div class="docinfo"><button class="text" data-act="solo" hidden>返回单花</button><b id="title"></b><button class="listLink" data-act="recipe" title="插片与孔位清单" aria-label="插片与孔位清单"><span id="count"></span><span data-ico="ChevronRight"></span></button></div>
+    <div class="zooms"><button data-act="less" data-ico="Minus" aria-label="缩小"></button><button data-act="fit" id="zoom" title="恢复视图">100%</button><button data-act="more" data-ico="Plus" aria-label="放大"></button><i></i><button data-act="fit" data-ico="Scan" title="居中显示" aria-label="居中显示"></button></div>
+   </div>
+  </div>
+  <small id="credit">作者：hhasteria</small>
+ </section>
+ <div class="mobiletabs"><button data-act="parts" data-ico="Layers2">插片</button><button data-act="color" data-ico="Palette">配色</button><button data-act="gallery" data-ico="Shapes">花形</button></div>
+ <aside class="right" data-panel="color">
+  <div class="colors">
+   <div class="panelhead"><h2>色彩搭配</h2><span id="colorLabel"></span></div>
+   <div class="swatches" id="swatches"></div>
+   <div class="colorctl"><label class="custom"><input type="color" id="customColor" aria-label="自定义颜色"><span class="wheel"></span>自定义</label>
+    <label class="alpha">不透明度<input id="opacity" aria-label="所选插片不透明度百分比" type="range" min="30" max="100" value="100"><output id="alpha"></output></label>
+   </div>
+   <div class="palhead"><h3>整花配色</h3><button data-act="nextcolors" class="text" data-ico="RefreshCcw">换一组</button></div>
+   <div class="palettes" id="palettes"></div>
+   <form id="moodForm" class="moodForm"><input id="moodText" maxlength="120" autocomplete="off" aria-label="输入配色风格" placeholder="输入风格，如敦煌壁画"><button type="submit" data-ico="Sparkles" aria-label="推荐配色">推荐</button></form>
+   <div id="styleStrip" aria-label="已选风格色板" hidden></div>
+  </div>
+  <section class="collection">
+   <div class="panelhead"><h2>花形模板</h2><button data-act="gallery" class="text">全部 36 款<span data-ico="ChevronRight"></span></button></div>
+   <div id="presets" class="presets"></div>
+  </section>
+ </aside>
+</main>
+<div id="toast" aria-live="polite"></div>
+<dialog id="modal"><div class="dialogHead"><h2 id="dialogTitle"></h2><button class="icon" data-act="close" aria-label="关闭" data-ico="X"></button></div><div id="dialogBody"></div></dialog>
+<script src="data.js"></script><script src="icons.js"></script><script src="art.js"></script><script src="mesh.js"></script><script src="space.js"></script><script src="design.js"></script><script src="weights.js"></script><script src="sketch.js"></script><script src="fabric.js"></script><script src="stylist.js"></script><script src="bloom.js"></script><script src="move.js"></script><script src="plate.js"></script><script src="remix.js"></script><script src="holes.js"></script><script src="units.js"></script><script src="print.js"></script><script src="app.js"></script>
+</body></html>

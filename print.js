@@ -1,0 +1,82 @@
+'use strict';
+// Physical order is the same as the built-in catalog. Jobs contain no native commands.
+const stockPetals=['01','02','03','04','05','02B','03B'];
+const stockTPU=['K8 90A · 透明橙或透明棕','K8 95A · 透明白','K8 95A · 孔雀蓝或湖蓝','K8 85A · 青色','拓竹 95A HF · 纯白'];
+function printBoard(d){
+ const {l,r,t,b}=boardBounds(d),ring=portShape(d.design||{}).map((_,k,a)=>{
+  const [x,y]=a[(32-k)%32];
+  return [+(x*PITCH).toFixed(5),+(-y*PITCH).toFixed(5)]
+ });
+ let grid='';
+ for(let y=t;y>=b;y--)for(let x=l;x<=r;x++)grid+=!plateCell(d,x,y)?'0':closedCell(d,x,y)?'2':'1';
+ return {kind:'board',w:d.size,h:nRows(d),grid,ring}
+}
+function sampleCard(i){
+ const dots=Array.from({length:35},(_,j)=>'<circle cx="'+(13+12*(j%7))+'" cy="'+(13+12*Math.floor(j/7))+'" r="'+(portGauges[i]*.95)+'"/>').join('');
+ const tabs=Array.from({length:i+1},(_,j)=>'<circle cx="'+(49+(j-i/2)*12)+'" cy="6" r="2.7"/>').join('');
+ return '<div><svg aria-hidden="true" viewBox="0 0 98 74"><rect x="6" y="6" width="86" height="62" rx="4" fill="'+['#d3c3e8','#a48ac7','#d3c3e8'][i]+'"/><g fill="#fff">'+dots+tabs+'</g></svg><b>'+portGauges[i]+' mm</b><small>'+['1 个缺口','2 个缺口 · 先试','3 个缺口'][i]+'</small></div>'
+}
+function printMenu(){
+ const parts=doc.parts.filter(q=>q.k>=0&&q.k<=10),skip=doc.parts.length-parts.length,colorsUsed=[...new Set(parts.map(o=>o.color))];
+ const plate=printBoard(doc),design=doc.design||{},hearts=parts.some(o=>o.k>=7);
+ const gauge=design.profile?portNames[design.profile]+'孔形':'收紧孔 '+(design.gauge||3.8)+' mm';
+ const over=plate.w>37||plate.h>37;
+ const info=measure(doc)+' · 厚 0.50 mm';
+ const options=(list,offset=0)=>list.map((label,i)=>'<option value="'+(i+offset)+'">'+label+'</option>').join('');
+ dialog('3D 打印','<div class="printJob"><div class="molds plateTabs">'+['试扣小样','当前底板','花瓣与花心'].map((v,i)=>'<button data-job="'+i+'">'+v+'</button>').join('')+'</div>'+
+ '<section id="calJob"><div class="swatchRow">'+portGauges.map((v,i)=>sampleCard(i)).join('')+'</div>'+
+ '<p>一盘含三块试板、03 花瓣和两枚 B 花心。先试中间档，松了换小孔，难穿换大孔。</p>'+
+ '<p><span class="guideDots" aria-hidden="true"><i></i><i></i><i></i></span>双导塞同排隔一孔，先穿一侧再压另一侧。平背款用外圈四孔穿瓣固定。</p></section>'+
+ '<section id="boardJob" hidden><div class="boardThumb"><canvas id="jobThumb" width="300" height="300"></canvas><div><b>'+silhouettes[design.cut||0]+' · '+availableCount(doc)+' 孔</b><p>'+info+'<br>'+gauge+'</p><button class="text" id="tunePort">修改孔形</button></div></div>'+
+ '<p>按当前外形和开孔位置生成单色 TPU 底板。彩色纹样仅供预览，整板打印前请先试扣。</p>'+(design.profile?'<p class="jobAlert">自选孔形可能过松或过紧，试扣小样仅对应三档收紧孔。':'<p hidden>')+'</p></section>'+
+ '<section id="catalogJob" hidden><label>打印范围<select id="jobScope"><option value="all">花瓣和花心</option><option value="petals">只打花瓣</option><option value="hearts">只打花心</option></select></label><label>按颜色分盘<select id="jobColor"><option value="-1">全部同料打印</option>'+options(colorsUsed.map((v,i)=>(i+1)+' · '+(colors.find(q=>q[1]===v)?.[0]||'自定色')+' '+(/^#[0-9a-f]{6}$/i.test(v)?v:'')))+'</select></label>'+
+ '<label '+(hearts?'':'hidden')+'>花心固定<select id="jobHeart"><option value="H">左右双导塞</option><option value="N">平背 · 外圈穿瓣</option></select></label>'+
+ '<label id="batchLabel" hidden>本次分盘<select id="jobBatch"></select></label><div id="jobCounts"></div><p>按实际数量平铺，每盘使用一种耗材。平背花心保留四个穿瓣孔，画布按双导塞预留位置。</p>'+
+ (skip?'<p class="jobAlert">有 '+skip+' 片自绘插片仅供预览，未加入打印任务。</p>':'')+'</section>'+
+ '<label>实际耗材<select id="jobTPU"><option value="">请选择 TPU</option>'+options(stockTPU,3)+'</select></label>'+
+ '<p class="jobSpec">拓竹 X2D　/　0.4 mm 喷嘴　/　工程材料打印板</p>'+
+ '<div class="jobAlert" id="jobIssue" role="status"></div><div class="actions"><button class="outlined" id="jobFile">下载任务</button><button class="primary" id="jobLink">发送到 Bambu Studio</button></div>'+
+ '<p class="jobFoot">在 Mac 上用相生打印助手切片，检查预览后在 Bambu Studio 确认打印。若未弹出助手，请下载并双击 .xsprint 文件。</p></div>');
+ const mat=$('#jobTPU'),batch=$('#jobBatch'),filter=$('#jobColor'),heart=$('#jobHeart');
+ let tab=0,token='',label='';
+ function refresh(reset=true){
+  all('[data-job]').forEach((b,i)=>{b.classList.toggle('on',i===tab);b.setAttribute('aria-pressed',i===tab?'true':'false')});
+  ['#calJob','#boardJob','#catalogJob'].forEach((s,i)=>$(s).hidden=i!==tab);
+  let job={kind:'test'},error='';
+  if(tab===1){
+   job=plate;
+   render($('#jobThumb'),{...doc,parts:[],design:{...design,tpu:true}},{base:true,fit:.93,zoom:1,pan:[0,0],fine:false});
+   if(over)error='当前底板超过单盘范围。请将宽高都调至 37 孔以内，孔距保持不变。';
+   else if(!plate.grid.includes('1'))error='请先在底板上开孔。'
+  }
+  if(tab===2){
+   const scope=$('#jobScope').value;
+   const selected=parts.filter(o=>(scope==='all'||(scope==='hearts')===(o.k>=7))&&(filter.value==='-1'||o.color===colorsUsed[+filter.value]));
+   heart.parentElement.hidden=!selected.some(o=>o.k>=7);
+   const n=Math.ceil(selected.length/16);
+   if(reset)batch.innerHTML=options(Array.from({length:n},(_,i)=>'第 '+(i+1)+' / '+n+' 盘'));
+   $('#batchLabel').hidden=n<2;
+   const offset=16*Number(batch.value);
+   const items=selected.slice(offset,offset+16).map(o=>o.k<7?stockPetals[o.k]:heart.value+'ABCD'[o.k-7]);
+   job={kind:'parts',items};
+   $('#jobCounts').textContent='本盘 '+items.length+' 件　'+[...new Set(items)].map(k=>k+' × '+items.filter(q=>q===k).length).join('　');
+   if(!items.length)error=parts.length?'没有匹配的插片，请更换范围或颜色。':'请先在画布放置内置花瓣或花心。'
+  }
+  $('#jobIssue').textContent=error;
+  $('#jobFile').disabled=$('#jobLink').disabled=!!error||!mat.value;
+  token=error||!mat.value?'':btoa(JSON.stringify({...job,material:+mat.value})).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  label=['试扣','底板','插片-'+(1+Number(batch.value))][tab];
+ }
+ all('[data-job]').forEach((b,i)=>b.onclick=()=>{tab=i;refresh()});
+ $('#jobScope').onchange=()=>{filter.value='-1';refresh()};
+ filter.onchange=()=>refresh();
+ batch.onchange=heart.onchange=mat.onchange=()=>refresh(false);
+ $('#tunePort').onclick=()=>{plateMenu();$('[data-platepage="1"]').click()};
+ $('#jobLink').onclick=()=>{if(token)location.href='xiangsheng3d://make/'+token};
+ $('#jobFile').onclick=()=>{
+  if(!token)return;
+  const a=document.createElement('a');a.download='相生-'+label+'.xsprint';
+  a.href=URL.createObjectURL(new Blob([token],{type:'application/octet-stream'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+ };
+ refresh()
+}
