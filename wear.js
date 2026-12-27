@@ -22,16 +22,16 @@ function wearPreview(){
   '<div id="wearSpots"><button>肩头</button><button>胸前</button><button>腰侧</button><button>裙摆</button></div>'+
   '<div class="wearAngle"><label for="wearAngle">排花方向</label><input id="wearAngle" type="range" min="-180" max="180" step="1"><output id="wearDeg"></output></div>'+
   '<div class="wearOutputs"><button class="outlined" id="wearCut" disabled>裁片建议</button><button class="primary" id="wearSave" disabled>'+ico('Download')+'保存上身图</button></div>'+
-  '<small>正面为 AI 女模，转身为 3D 人台，未模拟垂坠。</small></div>'+cutTools()+'</section>',true);
- const c=$('#wearCanvas'),ctx=c.getContext('2d'),pic=new Image(),tile=document.createElement('canvas');
+  '<small>AI 女模 · 16 个转身视角 · 花瓣按三维结构显示。仅供比例参考，未模拟垂坠。</small></div>'+cutTools()+'</section>',true);
+ const c=$('#wearCanvas'),ctx=c.getContext('2d'),pic=new Image(),poses=new Image(),ground=document.createElement('canvas'),tile=document.createElement('canvas');
  const clip=$('#wearClip'),board=$('#wearBase'),angle=$('#wearAngle'),save=$('#wearSave');
  board.value=String(cloth);
  $('#wearKind').style.setProperty('--board-ink',doc.board);
  if(!doc.parts.length)cfg.compact=false;
  const dress=new Path2D('M393 269 Q432 262 452 249 C469 278 546 281 562 250 Q584 264 622 272 Q611 301 617 354 C618 394 600 453 596 482 C586 541 610 553 632 634 C655 729 660 908 686 1069 C641 1096 407 1094 322 1070 C346 944 348 755 376 642 C391 582 420 544 416 497 C415 462 394 412 395 365 Q404 297 393 269Z');
  const spots=[[430,305],[506,393],[550,506],[511,946]];
- let form,cutLayer,cutKey;
- let viewport,sw,sh,ready=false,drag=null,pattern,raf,spinning=false,viewer,assess,plan,original;
+ let form,cutLayer,cutKey,materialCenter;
+ let viewport,sw,sh,ready=false,drag=null,raf,spinning=false,viewer,assess,plan,original;
  function material(){
   const box=boardBounds(doc),compact=cfg.repeat&&cfg.compact&&doc.parts.length;
   // Keep the real mounts, custom apertures and colour. Crop empty margins
@@ -66,31 +66,38 @@ function wearPreview(){
      for(let k=0;k<3;k++)img.data[i*4+k]*=gain
     }
    }});
-  pattern=ctx.createPattern(tile,'repeat');
-  viewer?.update(tile)
+  ground.width=tile.width;ground.height=tile.height;
+  renderSpace(ground,{...mountedArt(doc,textile),parts:[]},{base:true,camera:{center},orbit:identity,unit,export:true,
+   studio:mem=>{if(textile)threads(mem,identity,unit,ground.width/2,ground.height/2)}});
+  materialCenter=center;cutKey=null;
+  if(viewer)viewer.update(ground,solidParts(doc,false),center)
  }
  function frame(){
-  const width=[1024,620,390][cfg.view],height=width*1.5;
+  const width=[1024,620,320][cfg.view],height=width*1.5;
   const x=cfg.view===2&&!spinning?cfg.x:506,y=cfg.view===2?cfg.y:cfg.view===1?clamp(cfg.y,665,900):665;
   viewport={x:clamp(x-width/2,0,1024-width),y:clamp(y-height/2,0,1536-height),width,height};
   $('#wearRule').style.width=100*wearRatio/width*100+'%'
  }
- function paint(full=false){
+ function paint(){
   if(!ready||!c.isConnected)return;
-  if(spinning){
+  if(spinning||!original&&(cfg.repeat||cfg.clip)){
    form??=dressForm();
-   if(!viewer){viewer=formViewer(form);viewer.update(tile)}
+   if(!viewer){viewer=formViewer(form,pic,poses,dress);viewer.update(ground,solidParts(doc,false),materialCenter)}
+   if(spinning&&dressStep(cfg.yaw)&&!poses.naturalWidth){
+    $('#wearLoading').hidden=false;save.disabled=true;return
+   }
+   $('#wearLoading').hidden=true;save.disabled=false;
    if(original){
     const key=[cfg.x,cfg.y,cfg.rotation,allowance.value,$('#cutStyle').value].join();
     if(cutKey!==key){
      cutLayer??=document.createElement('canvas');cutLayer.width=1200;cutLayer.height=1800;
      const g=cutLayer.getContext('2d');g.setTransform(2,0,0,2,600,-410);
-     g.save();g.translate(form.origin(cfg),cfg.y);g.rotate(cfg.rotation*Math.PI/180);g.drawImage(tile,-sw/2,-sh/2,sw,sh);g.restore();
-     plan=assess(g,cfg,+allowance.value,true);viewer.update(cutLayer);cutKey=key
+     plan=assess(g,cfg,+allowance.value,true);viewer.marks(cutLayer);cutKey=key
     }
-    viewer.draw(ctx,viewport,{...cfg,x:506,y:655,rotation:0},600,900,!!drag)
-   }else viewer.draw(ctx,viewport,cfg,sw,sh,full!==true&&!!drag);
-   const deg=(Math.round(cfg.yaw*180/Math.PI)%360+360)%360;
+   }
+   viewer.draw(ctx,viewport,spinning?cfg:{...cfg,yaw:0},sw,sh);
+   if(!spinning)return;
+   const deg=dressStep(cfg.yaw)*22.5;
    $('#wearYaw').textContent='转身 '+deg+'°';
    all('#wearPoses button').forEach((b,i)=>{b.classList.toggle('activePose',i*90===deg);b.setAttribute('aria-pressed',i*90===deg)});
    return
@@ -99,22 +106,12 @@ function wearPreview(){
   ctx.setTransform(z,0,0,z,-v.x*z,-v.y*z);
   ctx.imageSmoothingQuality='high';
   ctx.drawImage(pic,0,0,1024,1536);
+  if(viewer)viewer.invalidate();
   ctx.save();
-  if(cfg.repeat||cfg.clip)ctx.clip(dress);
   ctx.translate(cfg.x,cfg.y);ctx.rotate(cfg.rotation*Math.PI/180);
   ctx.translate(-sw/2,-sh/2);ctx.scale(sw/tile.width,sh/tile.height);
-  // Composite a single time to preserve transparent colour and cut-outs.
-  const lay=()=>{
-   if(cfg.repeat){
-    const rx=(1900+sw+sh)*tile.width/sw,ry=(1900+sw+sh)*tile.height/sh;
-    ctx.fillStyle=pattern;ctx.fillRect(-rx,-ry,rx*2,ry*2)
-   }else ctx.drawImage(tile,0,0)
-  };
-  if(cfg.repeat||cfg.clip)ctx.globalCompositeOperation='multiply';
-  if(!cfg.repeat){
-   ctx.shadowColor='#36234555';ctx.shadowOffsetX=.65*z;ctx.shadowOffsetY=1.8*z;ctx.shadowBlur=2.5*z
-  }
-  lay();
+  ctx.shadowColor='#36234555';ctx.shadowOffsetX=.65*z;ctx.shadowOffsetY=1.8*z;ctx.shadowBlur=2.5*z;
+  ctx.drawImage(tile,0,0);
   ctx.restore();
   if(original)plan=assess(ctx,cfg,Number($('#cutAllowance').value))
  }
@@ -181,11 +178,12 @@ function wearPreview(){
   const offset={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
   if(!offset)return;
   e.preventDefault();const step=wearRatio*(e.shiftKey?10:1);
-  if(spinning){cfg.yaw+=(offset[0]||offset[1])*Math.PI/(e.shiftKey?6:36);redrawWear();return}
+  if(spinning){cfg.yaw+=(offset[0]||offset[1])*Math.PI/(e.shiftKey?2:8);redrawWear();return}
   place(cfg.x+offset[0]*step,cfg.y+offset[1]*step)
  };
  function gesture(on){
   spinning=on;
+  if(ready&&!on){save.disabled=false;$('#wearLoading').hidden=true}
   $('#wearYaw').hidden=!on;$('#wearFront').textContent=on?'回正':'复位角度';
   $('#wearSpots').hidden=on;$('#wearPoses').hidden=!on;
   $('#wearClip').parentElement.hidden=on;
@@ -244,7 +242,7 @@ function wearPreview(){
  $('#cutMove').onclick=()=>{modal.close();go('grid');msg('点击已占孔，移开靠边的插片')};
  $('#cutApply').onclick=()=>{paint();if(plan&&!$('#cutApply').disabled)plateMenu(plan)};
  save.onclick=()=>{
-  paint(true);const a=document.createElement('a');a.download='相生-面料上身-178-84A.png';
+  paint();const a=document.createElement('a');a.download='相生-面料上身-178-84A.png';
   try{a.href=c.toDataURL('image/png');a.click()}
   catch{msg('请用网站或离线单文件版保存上身图')}
  };
@@ -253,5 +251,7 @@ function wearPreview(){
   ready=true;$('#wearLoading').hidden=true;cuts.disabled=save.disabled=false;paint()
  };
  pic.onerror=()=>{if(c.isConnected)$('#wearLoading').textContent='未能加载女模，请刷新后重试'};
- material();frame();sync();pic.src='model.webp'
+ poses.onload=()=>{if(spinning)redrawWear()};
+ poses.onerror=()=>{if(c.isConnected)$('#wearLoading').textContent='转身视角未载入，请刷新后重试'};
+ material();frame();sync();pic.src='model.webp';poses.src='turns.webp'
 }

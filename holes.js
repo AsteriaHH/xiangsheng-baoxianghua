@@ -1,5 +1,5 @@
 'use strict';
-const holeInk={free:'#92b4d4',busy:'#cf8e9f',focus:'#6f95bb'};
+const holeInk={free:'#719ac2',busy:'#c26080',focus:'#357bc0'};
 // A board hole can be free but still be out of reach or block a reflected copy.
 function inspectHole(p,a,occ,centers,parent){
  if(pickingCenter)return '';
@@ -108,7 +108,7 @@ function gridPrompt(){
 }
 function gridLegend(){
  const n=stage.validCount;
- $('#freeKey').textContent=(tool>=7?'花心位置':'底板孔')+' '+stage.freeBoard;
+ $('#freeKey').textContent=(tool>=7?'花心位置':stage.a?'可落孔':'底板孔')+' '+stage.freeBoard;
  $('#slotKey').textContent='花瓣孔 '+stage.freePorts;
  el('targetSlots').hidden=!stage.slots.length;
  el('targetBoard').hidden=slotMode&&!anchor;
@@ -117,7 +117,7 @@ function gridLegend(){
   el(btn).setAttribute('aria-pressed',String((slotMode&&!anchor?'petal':portFilter)===k));
  }
  $('#blockedKey').hidden=!anchor||!stage.points.some(t=>!t.valid&&!t.occupied);
- $('#editKey').textContent=moveUI?.direct?(stage.a?'固定端':'原位'):stage.a?'起孔':'原位';
+ $('#editKey').textContent=moveUI?.direct?(stage.a?'固定端':'原位'):stage.a?'已选':'原位';
  const zoomed=zoom>1.03&&holePitch()>=18;
  el('detail').textContent=zoomed?'看全板':'放大选孔';
  el('detail').classList.toggle('on',zoomed);
@@ -128,7 +128,8 @@ function paintHoles(ctx){
  if(slot||portFilter==='petal')return;
  const large=pitch>=16,first=!a&&tool<7&&!pickingCenter;
  const mixed=stage.slots.length&&portFilter==='both'&&tool<7&&!pickingCenter;
- const showChecks=pitch>=(mixed?48:34);
+ const showChecks=pitch>=(first?33:13);
+ $('#holeKey').classList.toggle('landing',!first);
  const usable=new Path2D(),takenPath=new Path2D(),muted=new Path2D(),checks=new Path2D(),bars=new Path2D(),crosses=new Path2D();
  const {dx,dy,unit}=layer;
  const circle=(path,x,y,r)=>{path.moveTo(x+r,y);path.arc(x,y,r,0,2*Math.PI)};
@@ -136,12 +137,12 @@ function paintHoles(ctx){
   const x=item.p[0],y=-item.p[1];
   if(x*unit+dx< -unit||x*unit+dx>cv.width+unit||y*unit+dy< -unit||y*unit+dy>cv.height+unit)continue;
   if(item.valid){
-   const r=showChecks?.20:mixed?(large?.13:.16):first?(large?.15:.16):(large?.19:.21);
+   const r=first?(showChecks?.218:large?.166:.19):large?.278:.31;
    circle(usable,x,y,r);
    if(showChecks){checks.moveTo(x-r*.50,y);checks.lineTo(x-r*.13,y+r*.34);checks.lineTo(x+r*.49,y-r*.39)}
   }else if(item.occupied){
-   circle(takenPath,x,y,large?.235:.265);
-   bars.moveTo(x-.135,y);bars.lineTo(x+.135,y)
+   circle(takenPath,x,y,large?.295:.33);
+   bars.moveTo(x-.155,y);bars.lineTo(x+.155,y)
   }else if(!slot){
    if(large&&!mixed){
     crosses.moveTo(x-.095,y-.095);crosses.lineTo(x+.095,y+.095);
@@ -152,9 +153,9 @@ function paintHoles(ctx){
  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
  ctx.fillStyle='#a198b1';ctx.fill(muted);
  ctx.strokeStyle='#aba6b5';ctx.lineWidth=.063;ctx.stroke(crosses);
- for(const [path,fill,sign] of [[usable,first?holeInk.free:'#84a8cc',checks],[takenPath,holeInk.busy,bars]]){
-  ctx.fillStyle=fill;ctx.fill(path);ctx.strokeStyle='#fff';ctx.lineWidth=large?.05:.043;ctx.stroke(path);
-  ctx.lineWidth=large?(mixed?.055:.075):.09;ctx.stroke(sign)
+ for(const [path,fill,sign] of [[usable,first?holeInk.free:holeInk.focus,checks],[takenPath,holeInk.busy,bars]]){
+  ctx.fillStyle=fill;ctx.fill(path);ctx.strokeStyle='#fff';ctx.lineWidth=large?.057:.074;ctx.stroke(path);
+  ctx.lineWidth=large?.078:.108;ctx.stroke(sign)
  }
  ctx.restore()
 }

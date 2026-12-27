@@ -229,7 +229,7 @@ function place(p,confirm=false,port=null){
  update()
 }
 function draw(){
- const rect=cv.getBoundingClientRect(),dpr=tilt&&mode==="view"?(rotating?1:Math.min(2,Math.max(1.65,devicePixelRatio))):Math.min(3,Math.max(1.6,devicePixelRatio));
+ const rect=cv.getBoundingClientRect(),dpr=tilt&&mode==="view"?(rotating?1.3:Math.min(2,Math.max(1.65,devicePixelRatio))):Math.min(3,Math.max(1.6,devicePixelRatio));
  const w=Math.round(rect.width*dpr),h=Math.round(rect.height*dpr);if(w<20||h<20)return;
  // Keep the selected area centred when a toolbar wraps, the phone turns or focus mode opens.
  if(mode==='grid'&&layer&&zoom!==1&&(cv.width!==w||cv.height!==h)&&pan.some(Boolean)){
@@ -240,7 +240,7 @@ function draw(){
  const editing=mode==='grid',opt={fit:editing||base?(cv.clientWidth<490?.79:.875):.88,base:editing||base,tilt:!editing&&tilt,pan,zoom,fade:find(moving),fadeSet:isSetMove()?moveUI.plan.follows:null,highlight:editing?[]:hot};
  const scene=sizing?sizeScene(opt,w,h):doc;
  if(opt.tilt){
-  opt.fast=rotating;opt.pan=pan.map(t=>t*dpr/2);layer=renderSpace(cv,scene,opt)
+  opt.pan=pan.map(t=>t*dpr/2);layer=renderSpace(cv,scene,opt)
  }else if(editing)layer=editorBackdrop(cv,w,h,opt);
  else layer=render(cv,scene,opt);
  stage=null;
@@ -277,7 +277,6 @@ function draw(){
    ctx.strokeStyle='#8562b3';ctx.lineWidth=.075;ctx.stroke()
   })
  }
- if(a&&!pickingCenter){dot(a,.39,'#8545c5');if(!slotMode)for(let j=1;j<sym;j++)dot(repeated(a,j),.32,'#9960c2')}
  if(!pickingCenter&&!pendingEnd&&hover&&(!slotMode||anchor)){
   const target=portAt(hover),p=target?.p||hover.map(Math.round),valid=target?target.valid:activeBoard(hover)?.valid;
   if(valid){
@@ -309,6 +308,13 @@ function draw(){
     if(el('confirmRing'))el('confirmRing').disabled=!check.ok
    }
   }
+ }
+ if(a&&!pickingCenter){
+  if(!slotMode)for(let j=1;j<sym;j++)dot(repeated(a,j),.32,'#9960c2');
+  // Keep the anchor visible above the translucent trial petal.
+  const marker=Math.max(.44,6.1/holePitch());
+  dot(a,marker,'#7742b5');
+  at(a,()=>{ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,marker*.41,0,Math.PI*2);ctx.fill()})
  }
  ctx.setTransform(1,0,0,1,0,0);
  $('#hint').textContent=report||gridPrompt();

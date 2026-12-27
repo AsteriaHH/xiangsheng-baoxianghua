@@ -1,9 +1,6 @@
 'use strict';
-// Closed, section-based dress form. All parts share the same vertical axis,
-// camera and depth buffer. The coordinates of the cloth live on the dress.
+// Garment sections in 1470 reference units, head to ground = 1780 mm.
 function dressForm(){
- const scene=[],tau=Math.PI*2;
- const porcelain=[241,231,220],silk=[226,224,234];
  function profile(rows,y){
   let i=0;
   while(i<rows.length-2&&y>rows[i+1][0])i++;
@@ -14,34 +11,7 @@ function dressForm(){
    return b[k]+(c[k]-b[k])*s*(3-2*t)+(c[k]-a[k])*delta/(c[0]-a[0])*t*(1-t)*(1-t)+(d[k]-b[k])*delta/(d[0]-b[0])*s*(t-1)
   })
  }
- function loft(rows,n=36,col=porcelain,modify=null,cloth=false){
-  const points=[],faces=[],stride=n+1;
-  let heights=[];
-  for(let i=1;i<rows.length;i++){
-   const a=rows[i-1][0],b=rows[i][0],steps=Math.max(2,Math.ceil((b-a)/(cloth?12:20)));
-   for(let j=0;j<steps;j++)heights.push(a+(b-a)*j/steps)
-  }
-  heights.push(rows.at(-1)[0]);
-  for(let y of heights){
-   const [x,z,w,h]=profile(rows,y);
-   for(let j=0;j<=n;j++){
-    const angle=(j/n-.5)*tau,s=Math.sin(angle),c=Math.cos(angle);
-    const p=[x+w*s,y,z+h*c,angle*(w+h)/2,y];
-    if(modify)modify(p,s,c,angle,y);
-    points.push(p)
-   }
-  }
-  for(let i=0;i<heights.length;i++)for(let j=0;j<=n;j++){
-   const k=i*stride+j,a=points[k-(j===0?1-n:1)],b=points[k+(j===n?1-n:1)];
-   const d=points[i?k-stride:k],e=points[i<heights.length-1?k+stride:k];
-   const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],u=e[0]-d[0],v=e[1]-d[1],w=e[2]-d[2];
-   const nx=y*w-z*v,ny=z*u-x*w,nz=x*v-y*u,mag=Math.hypot(nx,ny,nz)||1;
-   points[k].push(nx/mag,ny/mag,nz/mag);
-   if(j&&i)faces.push(k-stride-1,k-stride,k,k-stride-1,k,k-1)
-  }
-  scene.push({points,faces,col,cloth,n})
- }
- const body=[[245,0,1,49,44],[256,0,1,78,56],[271,0,2,113,63],[292,0,3,111,67],[330,0,5,108,78],[369,0,9,115,94],[393,0,8,114,92],[428,0,3,104,78],[475,0,0,93,70],[509,0,0,89,68],[534,0,-2,93,74],[598,0,-7,117,95],[655,0,-8,132,106],[760,0,-4,149,119],[914,0,0,163,135],[1068,0,2,182,158],[1082,0,2,184,160]];
+ const body=[[245,0,1,49,44],[256,0,1,78,56],[271,0,2,113,63],[292,0,3,111,67],[330,0,5,113,86],[375,0,14,122,94],[395,0,12,119,91],[428,0,3,104,78],[475,0,0,93,70],[509,0,0,98,79],[534,0,-2,101,81],[598,0,-7,117,95],[655,0,-8,132,106],[760,0,-4,149,119],[914,0,0,163,135],[1068,0,2,182,158],[1082,0,2,184,160]];
  const bell=(x,a,b)=>Math.exp(-((x-a)**2)/(b*b));
  function sculpt(p,s,c,a,y){
   const skirt=clamp((y-615)/470,0,1);
@@ -50,29 +20,9 @@ function dressForm(){
   p[1]+=skirt*wave*.6;
   if(c>0){
    p[1]+=27*bell(y,245,30)*c**3;
-   p[2]+=bell(y,375,48)*(12*bell(Math.abs(p[0]),51,36)-3.4*bell(p[0],0,19))*c;
+   p[2]+=bell(y,375,48)*(8.8*bell(Math.abs(p[0]),51,36)-3.4*bell(p[0],0,19))*c;
   }
   p[4]=p[1]
- }
- loft(body,112,silk,sculpt,true);
- // Neck and shoulder bridge with a clean crew neckline.
- loft([[143,0,-6,28,27],[182,0,-5,38,36],[218,0,-7,37,37],[241,0,-4,44,41],[254,0,0,58,47],[270,0,0,101,54],[282,0,-1,123,56],[305,0,-2,113,50],[318,0,-2,75,40]],56);
- // Sculpted, matte display head with brow, cheek, nose, lips and chin.
- loft([[26,0,-7,2,2],[30,0,-8,25,32],[43,0,-9,49,58],[66,0,-6,63,75],[91,0,-4,66,79],[119,0,-1,64,75],[138,0,2,61,69],[163,0,8,54,59],[181,0,18,46,49],[199,0,32,32,36],[210,0,48,16,20],[213,0,51,1,2]],72,porcelain,(p,s,c,a,y)=>{
-  if(c<=0)return;
-  const x=Math.abs(p[0]);
-  p[2]+=c*(3*bell(x,26,22)*bell(y,113,8)-5*bell(x,24,15)*bell(y,128,8)+4*bell(x,30,18)*bell(y,143,13)+11*bell(x,0,8)*bell(y,140,19)+10*bell(x,0,12)*bell(y,151,6)+4*bell(x,0,19)*bell(y,171,4)+3*bell(x,0,14)*bell(y,179,4))
- });
- for(const sign of [-1,1]){
-  const pair=(rows,n)=>loft(rows.map(([y,x,z,w,h])=>[y,x*sign,z,w,h]),n);
-  pair([[113,62,-4,1,1],[122,63,-4,6,11],[141,62,-4,6,11],[153,59,-5,2,4]],18);
-  pair([[270,114,1,2,4],[277,121,0,21,27],[297,125,-1,31,39],[333,129,-3,33,41],[408,134,-7,26,34],[478,138,-14,24,28],[503,143,-12,24,27],[550,154,-9,28,30],[601,165,-2,24,25],[687,179,14,15,17],[712,181,14,15,16],[733,178,12,18,22],[763,175,9,19,25],[788,175,6,17,24],[799,175,5,10,19]],36);
-  pair([[729,170,23,8,9],[747,164,27,8,9],[773,160,35,7,8],[791,161,38,6,6],[796,162,38,1,1]],18);
-  for(let j=0;j<4;j++){
-   const x=176+(j-1.5)*7,z=19-j*10,last=851-[8,0,5,17][j];
-   pair([[770,175+(x-176)*.55,z*.48,4,5],[794,x,z*.75,5.8,6],[last-18,x-3,z+2,5,5.6],[last-4,x-9,z+6,4,4],[last,x-11,z+7,.8,.9]],14)
-  }
-  pair([[810,67,0,65,76],[948,66,6,52,61],[1022,66,8,43,49],[1054,67,7,43,46],[1100,68,0,40,43],[1180,70,-6,43,48],[1240,69,-9,37,42],[1340,66,-13,24,29],[1392,65,-12,20,25],[1424,65,-10,23,30],[1438,65,-6,24,35],[1452,65,14,25,53],[1467,65,34,31,75],[1480,65,42,35,85],[1492,65,43,33,82],[1496,65,42,27,77]],40)
  }
  function surface(y,a){
   const [,z,w,h]=profile(body,y),s=Math.sin(a),c=Math.cos(a);
@@ -82,96 +32,253 @@ function dressForm(){
   const [,,w,h]=profile(body,cfg.y),u=cfg.x-506;
   return (w+h)*.5*Math.asin(clamp(u/w,-1,1))+(Math.abs(u)>w?u-Math.sign(u)*w:0)
  }
- return {scene,at:y=>profile(body,y),surface,origin}
+ // Fit the full bust contour, including front shaping. The waist is an
+ // illustrative 68 cm for this 84A preview, not an individual measurement.
+ function circumference(y){
+  let d=0,p=surface(y,0);
+  for(let j=1;j<=512;j++){
+   const q=surface(y,j*Math.PI/256);
+   d+=Math.hypot(p[0]-q[0],p[2]-q[2]);p=q
+  }
+  return d/wearRatio
+ }
+ for(const [y,mm] of [[375,840],[509,680]]){
+  const row=body.find(b=>b[0]===y);
+  for(let i=0;i<4;i++){
+   const k=mm/circumference(y);row[3]*=k;row[4]*=k
+  }
+ }
+ return {at:y=>profile(body,y),surface,origin,circumference,profile}
 }
-function formViewer(form=dressForm()){
- const buffer=document.createElement('canvas'),g=buffer.getContext('2d');
- let texture,source,tw,th,pix,depth,frame;
- const sample=document.createElement('canvas'),sc=sample.getContext('2d',{willReadFrequently:true});
- function update(tile){
-  source=tile;tw=0
- }
- function prefilter(w,h){
-  w=Math.min(source.width,Math.ceil(w));h=Math.min(source.height,Math.ceil(h));
-  if(w===tw&&h===th)return;
-  tw=sample.width=w;th=sample.height=h;
-  sc.imageSmoothingQuality='high';sc.drawImage(source,0,0,w,h);
-  texture=sc.getImageData(0,0,w,h).data
- }
- function draw(ctx,v,cfg,sw,sh,quick){
-  const W=quick?456:1440,H=W*1.5;
-  if(buffer.width!==W){
-   buffer.width=W;buffer.height=H;
-   frame=g.createImageData(W,H);pix=frame.data;depth=new Float32Array(W*H)
+
+// Each view has its own neckline, arm occlusion and hem. Source measurements
+// are [atlas y offset, axis, crown, sole, waist, crop radius, dress profiles].
+const dressViews=[
+ [0,506,26,1496,509,506,[[249,451,562],[270,394,620],[342,395,618],[386,395,615],[452,409,601],[509,416,595],[582,397,615],[650,378,634],[790,356,651],[933,340,668],[1070,322,686],[1088,322,686]]],
+ [887,245,14,881,323,193,[[161,204,260],[179,173,303],[225,176,313],[247,180,314],[293,193,304],[323,196,302],[407,172,321],[490,155,334],[655,133,358],[666,133,358]]],
+ [0,245,13,882,326,195,[[161,206,264],[178,185,298],[245,182,321],[275,190,312],[326,202,305],[417,176,323],[490,161,332],[653,138,352],[666,138,352]]],
+ [1774,205,22,1232,448,198,[[220,159,231],[240,137,250],[268,129,280],[348,133,307],[404,154,289],[448,163,285],[560,129,304],[681,98,318],[896,73,338],[912,73,338]]],
+ [0,658,13,878,325,188,[[155,621,662],[173,614,667],[215,607,700],[245,611,720],[280,619,714],[324,630,711],[412,604,717],[524,590,729],[653,575,740],[666,575,740]]],
+ [1774,614,21,1226,453,195,[[216,573,612],[237,555,639],[301,538,680],[348,545,704],[402,563,693],[453,570,689],[570,537,700],[690,526,708],[899,501,724],[913,501,724]]],
+ [0,1098,13,876,325,193,[[156,1060,1118],[180,1031,1151],[226,1025,1158],[260,1036,1150],[325,1056,1146],[410,1031,1162],[504,1015,1188],[654,992,1205],[666,992,1205]]],
+ [1774,1035,21,1228,442,195,[[214,988,1075],[239,935,1128],[302,939,1125],[354,950,1115],[445,968,1105],[556,937,1133],[700,909,1165],[900,880,1187],[916,880,1187]]],
+ [0,1541,13,877,326,198,[[155,1508,1574],[171,1467,1616],[222,1469,1614],[260,1475,1607],[326,1486,1597],[403,1465,1619],[510,1448,1638],[655,1425,1658],[666,1425,1658]]]
+];
+function dressStep(yaw){return (Math.round(yaw*8/Math.PI)%16+16)%16}
+function dressPose(step,form,ctx,pic,poses){
+ const mirror=step>8?-1:1,i=Math.min(step,16-step),yaw=step*Math.PI/8;
+ const [offset,x,crown,feet,waist,crop,rows]=dressViews[i];
+ const k=1470/(feet-crown),y0=rows[0][0],y1=rows.at(-1)[0];
+ if(!i)ctx.drawImage(pic,0,0,1024,1536);
+ else{
+  const height=offset===1774?1254:887,top=26-crown*k;
+  ctx.save();ctx.translate(506,top);ctx.scale(mirror*k,k);
+  // Extend the studio background beyond the edges of each registered photo.
+  for(const [u,w,left,width] of [[x-crop,1,-530,532-crop],[x+crop-1,1,crop-2,532-crop],[x-crop,2*crop,-crop,2*crop]]){
+   for(const [v,h,y,dh] of [[1,1,-44,45],[height-2,1,height-1,55],[0,height,0,height]])
+    ctx.drawImage(poses,u,offset+v,w,h,left,y,width,dh)
   }
-  depth.fill(-1e6);
-  const zoom=W/v.width,cs=Math.cos(cfg.yaw),sn=Math.sin(cfg.yaw),a=cfg.rotation*Math.PI/180,C=Math.cos(a),S=Math.sin(a);
-  const origin=form.origin(cfg);
-  const rep=cfg.repeat;
-  prefilter(sw*zoom*1.1,sh*zoom*1.1);
-  const floorY=(1496-v.y)*zoom,centerX=(506-v.x)*zoom;
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-   const k=(y*W+x)*4,gray=231-13*((x/W-.36)**2+(y/H-.36)**2)-34*Math.exp(-(((x-centerX)/(.197*W))**2+((y-floorY)/(.019*H))**2));
-   pix[k]=gray;pix[k+1]=gray;pix[k+2]=gray+6;pix[k+3]=255
-  }
-  for(const {points,faces,col,cloth,n} of form.scene){
-   const verts=new Float32Array(points.length*6);
-   // Repeat on a front panel and a back panel, with joins at the side seams.
-   const rear=cloth&&rep?new Float32Array(verts.length):null;
-   let j=0;
-   for(const [x,y,z,u,vv,nx,ny,nz] of points){
-    const X=x*cs+z*sn,Z=z*cs-x*sn,NX=nx*cs+nz*sn,NZ=nz*cs-nx*sn;
-    const diffuse=Math.max(0,.72*NZ-.49*NX-.49*ny);
-    let light=.70+.295*diffuse+.062*NZ+.035*Math.max(0,-ny);
-    if(cloth){
-     light-=.027+.06*Math.exp(-(((y-418)/31)**2))+.035*Math.exp(-(((y-509)/15)**2))
-    }else if(y>1040&&y<1150)light-=.16*Math.exp(-(((y-1076)/37)**2));
-    verts[j++]=centerX+X*zoom;verts[j++]=(y-v.y)*zoom;verts[j++]=Z;
-    verts[j++]=.5+((u-origin)*C+(vv-cfg.y)*S)/sw;
-    verts[j++]=.5+((vv-cfg.y)*C-(u-origin)*S)/sh;
-    verts[j++]=light;
-    if(rear){
-     const theta=(((j/6-1)%(n+1))/n-.5)*Math.PI*2;
-     const u2=theta?u-Math.PI*u/Math.abs(theta):0;
-     rear[j-3]=.5+((u2-origin)*C+(vv-cfg.y)*S)/sw;
-     rear[j-2]=.5+((vv-cfg.y)*C-(u2-origin)*S)/sh
-    }
+  ctx.restore()
+ }
+ const projectY=y=>26+k*((y<509?y0+(y-245)*(waist-y0)/264:waist+(y-509)*(y1-waist)/573)-crown);
+ const unproject=y=>{
+  const sy=crown+(y-26)/k;
+  return sy<waist?245+264*(sy-y0)/(waist-y0):509+573*(sy-waist)/(y1-waist)
+ };
+ const grid=[];
+ for(let v=245;v<=1083;v++){
+  const y=projectY(v),[l,r]=form.profile(rows,crown+(y-26)/k);
+  const [,,w,h]=form.at(v);
+  // The visible interval is tangent to the elliptic body section.
+  const shift=Math.atan2(h*Math.sin(yaw),w*Math.cos(yaw));
+  grid[v]={x:506+mirror*k*((l+r)*.5-x),w:(r-l)*.5*k,y,R:(w+h)*.5,shift}
+ }
+ return {grid,unproject,i}
+}
+
+
+// Rasterize on the registered garment. Only the substrate is a texture.
+// The fronts, backs and cut walls of inserts come from solidParts().
+function formViewer(form,pic,poses,dress){
+ const surface=document.createElement('canvas'),g=surface.getContext('2d',{willReadFrequently:true});
+ const mask=document.createElement('canvas'),m=mask.getContext('2d',{willReadFrequently:true});
+ let data,previous='',overlay=null;
+ function pixels(canvas){
+  const w=canvas.width,h=canvas.height;
+  return {w,h,buf:canvas.getContext('2d').getImageData(0,0,w,h).data}
+ }
+ function update(ground,model,center){
+  const pitch=PITCH*wearRatio;
+  const pieces=model.pieces.map(obj=>{
+   const {p,id,size}=obj,o=model.geo.get(id),v=new Float32Array(p.length);
+   const rgb=parseInt(o.color.slice(1),16);
+   let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+   for(let j=0;j<p.length;j+=3){
+    const x=v[j]=(p[j]-center[0])*pitch,y=v[j+1]=(center[1]-p[j+1])*pitch;
+    v[j+2]=p[j+2]*pitch;
+    left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y)
    }
-   for(let q=0;q<faces.length;q+=3){
-    const i=faces[q]*6,k=faces[q+1]*6,h=faces[q+2]*6;
-    const X=verts[i],Y=verts[i+1],ux=verts[k]-X,uy=verts[k+1]-Y,vx=verts[h]-X,vy=verts[h+1]-Y;
-    const den=ux*vy-uy*vx;if(den<.00001)continue;
-    const left=Math.max(0,Math.ceil(Math.min(X,verts[k],verts[h]))),right=Math.min(W-1,Math.floor(Math.max(X,verts[k],verts[h])));
-    const top=Math.max(0,Math.ceil(Math.min(Y,verts[k+1],verts[h+1]))),bottom=Math.min(H-1,Math.floor(Math.max(Y,verts[k+1],verts[h+1])));
-    if(right<left||bottom<top)continue;
-    const da=vy/den,db=-uy/den;
-    const uv=rear&&Math.abs(((i/6)%(n+1)+.5)/n-.5)>.25?rear:verts;
-    for(let y=top;y<=bottom;y++){
-     let aa=da*(left-X)-vx*(y-Y)/den,bb=db*(left-X)+ux*(y-Y)/den;
-     for(let x=left;x<=right;x++,aa+=da,bb+=db){
-      const cc=1-aa-bb;if(aa<-.00001||bb<-.00001||cc<-.00001)continue;
-      const pos=y*W+x,z=cc*verts[i+2]+aa*verts[k+2]+bb*verts[h+2];
-      if(z<depth[pos])continue;
-      depth[pos]=z;const p=4*pos;
-      let r=col[0],g=col[1],b=col[2];
-      if(cloth){
-       let u=cc*uv[i+3]+aa*uv[k+3]+bb*uv[h+3],v=cc*uv[i+4]+aa*uv[k+4]+bb*uv[h+4];
-       if(rep){u-=Math.floor(u);v-=Math.floor(v)}
-       if(u>=0&&v>=0&&u<1&&v<1){
-        const index=4*(Math.floor(v*th)*tw+Math.floor(u*tw)),alpha=texture[index+3]/255;
-        // A short contact shadow on the lining makes the perforations legible.
-        const shade=1-.32*(1-alpha)*(texture[Math.max(0,index-4*(tw+1))+3]/255);
-        r*=shade;g*=shade;b*=shade;
-        r+=(texture[index]-r)*alpha;g+=(texture[index+1]-g)*alpha;b+=(texture[index+2]-b)*alpha
-       }
-      }
-      const gain=cc*verts[i+5]+aa*verts[k+5]+bb*verts[h+5];
-      pix[p]=r*gain;pix[p+1]=g*gain;pix[p+2]=b*gain
+   const buffer=new Float32Array(size*2*5);
+   return {...obj,v,buffer,u:(left+right)/2,y:(top+bottom)/2,rad:Math.hypot(right-left,bottom-top)/2,
+    rgb:[rgb>>16,rgb>>8&255,rgb&255],alpha:o.alpha??doc.alpha??1}
+  });
+  pieces.sort((a,b)=>a.v[2]-b.v[2]);
+  data={...pixels(ground),pieces};previous='';overlay=null
+ }
+ function marks(canvas){overlay=canvas?pixels(canvas):null;previous=''}
+ function draw(ctx,view,cfg,sw,sh){
+  const {w:tw,h:th,buf:tex,pieces}=data;
+  const step=dressStep(cfg.yaw),key=[step,view.x,view.y,view.width,cfg.x,cfg.y,cfg.rotation,sw,sh,cfg.repeat].join();
+  if(previous===key)return;
+  const zoom=ctx.canvas.width/view.width;
+  // Render the visible area only, at higher sampling for tiny perforations.
+  const scale=zoom*(view.width>=600?1.5:1.25),W=Math.round(view.width*scale),H=Math.round(view.height*scale);
+  if(surface.width!==W){surface.width=mask.width=W;surface.height=mask.height=H}
+  g.setTransform(scale,0,0,scale,-view.x*scale,-view.y*scale);
+  g.imageSmoothingQuality='high';
+  const {grid,unproject,i:pose}=dressPose(step,form,g,pic,poses);
+  const start=Math.max(0,Math.floor((grid[245].y-view.y-12)*scale)),end=Math.min(H,Math.ceil((grid[1082].y-view.y+14)*scale));
+  const left=Math.max(0,Math.floor((258-view.x)*scale)),right=Math.min(W,Math.ceil((765-view.x)*scale));
+  const finish=()=>{
+   ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingQuality='high';
+   ctx.drawImage(surface,0,0,ctx.canvas.width,ctx.canvas.height);previous=key
+  };
+  if(start>=end||left>=right)return finish();
+  const w=right-left,h=end-start,N=w*h,x0=view.x+left/scale,y0=view.y+start/scale;
+  const frame=g.getImageData(left,start,w,h),color=frame.data;
+  let front;
+  if(!pose){
+   m.setTransform(scale,0,0,scale,-view.x*scale,-view.y*scale);m.clearRect(0,0,1024,1536);m.fill(dress);
+   front=m.getImageData(left,start,w,h).data
+  }
+  const transparent=pieces.some(o=>o.alpha<1),under=transparent?new Uint8ClampedArray(color.length):null;
+  const depth=new Float32Array(N).fill(-1000),skin=new Uint8Array(N),owners=new Int32Array(N);
+  const elevation=new Float32Array(N),maskInk=overlay?new Uint32Array(N):null;
+  const C=Math.cos(cfg.rotation*Math.PI/180),S=Math.sin(cfg.rotation*Math.PI/180);
+  const ox=form.origin(cfg),oy=cfg.y,loop=cfg.repeat,pi=Math.PI;
+  const wrap=a=>a-2*pi*Math.floor((a+pi)/(2*pi));
+  for(let y=0;y<h;y++){
+   const v=unproject(y0+(y+.5)/scale),section=grid[Math.round(v)];
+   if(!section)continue;
+   const {x:cx,w:radius,shift,R}=section;
+   for(let x=0,j=y*w;x<w;x++,j++){
+    const b=j*4;
+    // Hands and arms are foreground occluders, including in profile.
+    if(color[b]-color[b+2]>6){skin[j]=1;continue}
+    const s=(x0+(x+.5)/scale-cx)/radius;
+    if(v>1082-16*Math.min(1,s**4)||v<294&&front&&!front[b+3]){skin[j]=1;continue}
+    if(Math.abs(s)>=1||front&&!front[b+3])continue;
+    const a=wrap(Math.asin(s)-shift),co=Math.sqrt(1-s*s);
+    depth[j]=radius*co;
+    let u=a*R;
+    if(Math.abs(a)>pi/2){if(!loop)continue;u-=Math.sign(a)*pi*R}
+    if(overlay){
+     const tx=Math.floor((u+300)*overlay.w/600),ty=Math.floor((v-205)*overlay.h/900);
+     const idx=4*(ty*overlay.w+tx);
+     if(overlay.buf[idx+3])maskInk[j]=idx
+    }
+    const dx=u-ox,dy=v-oy;
+    let tx=.5+(C*dx+S*dy)/sw,ty=.5+(C*dy-S*dx)/sh;
+    if(loop){tx-=Math.floor(tx);ty-=Math.floor(ty)}
+    if(tx<0||tx>=1||ty<0||ty>=1)continue;
+    const k=4*(Math.floor(ty*th)*tw+Math.floor(tx*tw)),a0=tex[k+3]/255;
+    if(!a0)continue;
+    const lum=(.68+.36*co-.076*s)*clamp(color[b+1]/217,.67,1.1);
+    for(let j0=0;j0<3;j0++)color[b+j0]=color[b+j0]*(1-a0)+tex[k+j0]*lum*a0
+   }
+  }
+  // Cache transformed vertices per instance. A depth test handles overhang,
+  // self-occlusion, and which of two interlocked petals passes over the other.
+  let buf,rgb,alpha,id=0;
+  const opacity=[0];
+  function face(a,b,c,wall){
+   a*=5;b*=5;c*=5;
+   const za=buf[a+2],zb=buf[b+2],zc=buf[c+2];
+   if(za===-2000||zb===-2000||zc===-2000)return;
+   const ax=buf[a],ay=buf[a+1],bx=buf[b],by=buf[b+1],cx=buf[c],cy=buf[c+1];
+   const x1=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),x2=Math.min(w-1,Math.floor(Math.max(ax,bx,cx)));
+   if(x1>x2)return;
+   const y1=Math.max(0,Math.ceil(Math.min(ay,by,cy))),y2=Math.min(h-1,Math.floor(Math.max(ay,by,cy)));
+   if(y1>y2)return;
+   const ux=bx-ax,uy=by-ay,vx=cx-ax,vy=cy-ay,den=ux*vy-uy*vx;
+   if(Math.abs(den)<1e-6)return;
+   for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++){
+    const p=((x-ax)*vy-(y-ay)*vx)/den,q=((y-ay)*ux-(x-ax)*uy)/den;
+    if(p<0||q<0||p+q>1)continue;
+    const t=1-p-q,j=y*w+x,z=za*t+zb*p+zc*q;
+    if(skin[j]||z<depth[j]-.015)continue;
+    const shade=wall||buf[a+3]*t+buf[b+3]*p+buf[c+3]*q;
+    // Apply opacity once per insert even if both sides of its shell hit.
+    for(let k=0;k<3;k++){
+     const pos=j*4+k;
+     if(alpha<1){
+      if(owners[j]!==id)under[pos]=color[pos];
+      color[pos]=under[pos]*(1-alpha)+rgb[k]*shade*alpha
+     }else color[pos]=rgb[k]*shade
+    }
+    owners[j]=id;depth[j]=z;elevation[j]=buf[a+4]*t+buf[b+4]*p+buf[c+4]*q
+   }
+  }
+  const minV=Math.max(245,unproject(y0)-8),maxV=Math.min(1082,unproject(y0+h/scale)+8);
+  const rx=315+Math.abs(ox),ry=Math.max(Math.abs(minV-oy),Math.abs(maxV-oy));
+  const cols=loop?Math.ceil((rx*Math.abs(C)+ry*Math.abs(S))/sw+.5):0,rows=loop?Math.ceil((rx*Math.abs(S)+ry*Math.abs(C))/sh+.5):0;
+  for(let col=-cols;col<=cols;col++)for(let row=-rows;row<=rows;row++){
+   const X=ox+col*sw*C-row*sh*S,Y=oy+row*sh*C+col*sw*S;
+   for(const piece of pieces){
+    if(!piece.alpha)continue;
+    const {v,tr,normal,size,edge,rad}=piece;
+    const midY=Y+piece.y*C+piece.u*S,midU=X+piece.u*C-piece.y*S;
+    if(midY<minV-rad||midY>maxV+rad||Math.abs(midU)>290+rad)continue;
+    const sec=grid[clamp(Math.round(midY),245,1082)];
+    if(Math.abs(midU)>sec.R*pi/2+rad*2)continue;
+    const side=wrap(midU/sec.R+sec.shift);
+    for(let back=0;back<=(loop?1:0);back++){
+     if(Math.cos(side+back*pi)<-.32-2*rad/sec.R)continue;
+     buf=piece.buffer;rgb=piece.rgb;alpha=piece.alpha;id++;opacity.push(alpha);
+     for(let i=0,j=0;j<size*2;j++,i+=3){
+      const u=X+C*v[i]-S*v[i+1],y=Y+S*v[i]+C*v[i+1],z=v[i+2],a=j*5;
+      const iy=Math.floor(y),r=grid[iy],next=grid[iy+1];
+      if(!r||!next||Math.abs(u)>r.R*pi/2){buf[a+2]=-2000;continue}
+      const f=y-iy,t=u/(r.R+f*(next.R-r.R))+r.shift+back*pi;
+      const co=Math.cos(t),sn=Math.sin(t);
+      if(co<-.48){buf[a+2]=-2000;continue}
+      const radius=r.w+(next.w-r.w)*f+z;
+      buf[a]=(r.x+f*(next.x-r.x)+radius*sn-x0)*scale-.5;
+      buf[a+1]=(r.y+f*(next.y-r.y)-z*clamp(next.w-r.w,-.42,.42)-y0)*scale-.5;
+      buf[a+2]=radius*co;buf[a+4]=z;
+      const k=(j%size)*3,nx=normal[k]*C+normal[k+1]*S,ny=normal[k+1]*C-normal[k]*S,nz=normal[k+2];
+      const light=(nz*co-nx*sn)*.68-(nx*co+nz*sn)*.44+ny*.57;
+      buf[a+3]=j>=size?.56:.61+.48*Math.max(0,light)+.115*Math.max(0,light)**12
+     }
+     for(let i=0;i<tr.length;i+=3){
+      const a=tr[i],b=tr[i+1],c=tr[i+2];
+      face(a+size,b+size,c+size,.55);face(a,b,c,0)
+     }
+     for(let i=0;i<edge.length;i+=2){
+      const a=edge[i],b=edge[i+1];
+      face(a,b,b+size,.54);face(b+size,a+size,a,.54)
      }
     }
    }
   }
-  g.putImageData(frame,0,0);ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingQuality=quick?"low":"high";ctx.drawImage(buffer,0,0,ctx.canvas.width,ctx.canvas.height)
+  // Soft contact shadow sampled from the relief above each visible layer.
+  const tap=Math.max(1,Math.round(scale*.55)),stride=tap*w+Math.max(1,Math.round(tap*.58));
+  for(let j=stride*8;j<N;j++){
+   if(skin[j])continue;
+   let gain=1;
+   for(let t=1;t<=8;t++){
+    const q=j-stride*t;
+    if(owners[q]&&owners[q]!==owners[j]&&elevation[q]-elevation[j]>.62*t-.54)gain-=.05*opacity[owners[q]]
+   }
+   if(owners[j]&&(owners[j-tap]!==owners[j]||owners[j-tap*w]!==owners[j]))gain+=.12*opacity[owners[j]];
+   if(gain!==1)for(let b=j*4;b<j*4+3;b++)color[b]*=gain
+  }
+  if(overlay)for(let j=0;j<N;j++)if(maskInk[j]){
+   const p=maskInk[j],a=overlay.buf[p+3]/255;
+   for(let k=0;k<3;k++)color[j*4+k]=color[j*4+k]*(1-a)+overlay.buf[p+k]*a
+  }
+  g.putImageData(frame,left,start);finish()
  }
- return {draw,update}
+ return {draw,update,marks,invalidate(){previous=''}}
 }
+

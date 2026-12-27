@@ -952,3 +952,17 @@ dialog:has(#wear) .dialogHead{top:-21px}
 }
 
 #wear.cutView .wearPhoto{align-self:center}
+
+#holeKey.picking #freeKey:before{background:#719ac2}
+#holeKey.picking.landing #freeKey:before{background:#357bc0;content:'✓';width:14px;height:14px}
+#holeKey.picking #usedKey:before,#holeKey [aria-pressed=true] #usedKey:before{background:#c26080}
+#holeKey.picking #editKey:before{background:radial-gradient(circle,#fff 0 25%,#7742b5 27%);box-shadow:0 0 0 1px white}
+@media(max-width:400px){
+ #holeKey.picking{flex-wrap:wrap;row-gap:0}
+ #holeKey.picking #editKey:not([hidden]){display:inline-flex}
+}
+
+@media(max-width:620px){
+ #holeKey.picking [data-act=marks]{display:inline-flex}
+ #holeKey.picking{flex-wrap:wrap;gap:3px;font-size:11px}
+}
