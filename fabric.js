@@ -262,7 +262,7 @@ function tilePattern(settings={}){
  }
  let result=null,items=[],auto=true;
  dialog('面料排花','<div class="arrange"><div class="sample"><canvas id="tilePreview" width="960" height="960" aria-label="排花预览"></canvas><p id="planScale"></p></div>'+
- '<div class="tileSettings"><h3>排列方式</h3><div class="methods">'+layouts.map((name,i)=>'<button data-method="'+i+'">'+diagram(i)+name+'</button>').join('')+'</div>'+
+ '<div class="tileSettings"><div class="fillHead"><h3>排列方式</h3><button id="autoCover" class="text">当前花一键满铺</button></div><div class="methods">'+layouts.map((name,i)=>'<button data-method="'+i+'">'+diagram(i)+name+'</button>').join('')+'</div>'+
  '<h3>花形搭配</h3><div class="seg variation">'+['当前花','同花换色','随机混搭'].map((v,i)=>'<button data-var="'+i+'">'+v+'</button>').join('')+'</div>'+
  '<div id="numbers"></div><div class="distance"><label for="pitch">相邻花心间距</label><output id="pitchLabel"></output></div><input id="pitch" type="range" min="5" max="60" step="1">'+
  '<div class="spacingInfo"><label><input type="checkbox" id="autoPitch" checked>自动找间距</label><button data-action="remix" class="text">'+ico('RefreshCcw')+'换一版</button></div>'+
@@ -358,6 +358,29 @@ function tilePattern(settings={}){
  $('#pitch').oninput=e=>{o.pitch=+e.target.value;auto=false;$('#autoPitch').checked=false;refresh()};
  $('#autoPitch').onchange=e=>{auto=e.target.checked;refresh()};
  $('[data-action="remix"]').onclick=()=>refresh(true);
+ $('#autoCover').onclick=()=>{
+  // Fit the current motif at its actual size. Test the unchanged hole map
+  // before presenting a new grid, including clipped outlines and closed holes.
+  const candidates=[];
+  for(let rows=1;rows<=8;rows++)for(let cols=1;cols<=8;cols++){
+   const pitch=Math.max(5,Math.ceil(.78*Math.max(cols>1?first.w:0,rows>1?first.h:0)));
+   const limit=Math.min(cols>1?Math.floor((origin.size-first.w)/(cols-1)):75,rows>1?Math.floor((origin.rows-first.h)/(rows-1)):75);
+   if(limit>=pitch)candidates.push({rows,cols,pitch,limit})
+  }
+  candidates.sort((a,b)=>b.cols*b.rows-a.cols*a.rows||Math.abs(a.cols-a.rows)-Math.abs(b.cols-b.rows));
+  for(const {rows,cols,pitch,limit} of candidates){
+   const options={kind:0,rows,cols,variant:0},flowers=Array(rows*cols).fill(first);
+   for(let gap=Math.min(limit,Math.max(first.w,first.h)+1);gap>=pitch;gap--){
+    if(!arranged(origin,{...options,pitch:gap},flowers,true).coords)continue;
+    Object.assign(o,options,{pitch:gap});auto=false;$('#autoPitch').checked=false;
+    numbers();refresh(true);
+    if(cols>1&&gap<first.w||rows>1&&gap<first.h)$('#planNote').textContent+='，边瓣可能交叠';
+    if(rows*cols===1)$('#planNote').textContent='当前尺寸只排得下一朵。可扩大底板，或在上身预览中选「花形满铺」。';
+    return
+   }
+  }
+  $('#planNote').textContent='当前花形与可用孔位不匹配，请检查封孔或调整底板大小。'
+ };
  $('#fitHint').onclick=()=>boardSizes(false);
  $('#applyTiles').onclick=()=>{
   if(!result?.parts)return;

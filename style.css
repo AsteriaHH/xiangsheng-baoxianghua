@@ -795,7 +795,7 @@ dialog:has(#wear) .dialogHead{top:-21px}
 #wearRule:before,#wearRule:after{content:"";position:absolute;height:5px;width:1px;background:currentColor;bottom:0}
 #wearRule:before{left:0}#wearRule:after{right:0}
 .wearTools{font-size:.9rem;font-variant-numeric:tabular-nums;min-width:0}
-.wearHead,.wearChecks,.wearSub,.wearAngle,#wearSpots{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.wearHead,.wearChecks,.wearSub,.wearAngle,:is(#wearSpots,#wearPoses){display:flex;align-items:center;justify-content:space-between;gap:6px}
 .wearHead strong{font-size:1.12rem}
 .wearMeta,.wearSub span,.wearSub output,.wearTools small{font-size:.81rem;color:var(--dim)}
 .wearMeta{margin:4px 0 13px}
@@ -804,8 +804,8 @@ dialog:has(#wear) .dialogHead{top:-21px}
 .wearChecks{margin-top:10px}
 .wearChecks label{font-size:.84rem;display:flex;align-items:center;gap:6px;cursor:pointer;padding:3px}
 .wearChecks input{accent-color:var(--accent);margin:0;width:15px;height:15px}
-#wearSpots button{background:var(--light);color:var(--accent);height:34px;flex:1;font-size:.85rem}
-#wearSpots button:hover{background:#e9dff6}
+:is(#wearSpots,#wearPoses) button{background:var(--light);color:var(--accent);height:34px;flex:1;font-size:.85rem}
+:is(#wearSpots,#wearPoses) button:hover{background:#e9dff6}
 .wearAngle{margin:12px 0 18px;font-size:.85rem}
 .wearAngle input{flex:1;min-width:0;accent-color:var(--accent);height:26px;cursor:pointer}
 .wearAngle output{width:3.3em;text-align:right}
@@ -830,8 +830,8 @@ dialog:has(#wear) .dialogHead{top:-21px}
  .wearMeta{display:none}
  .wearSub{margin:1px 0 0;border:none;padding:0}
  .wearChecks{margin-top:0}
- .wearTools .seg button,#wearSpots button{height:29px;font-size:.81rem}
- #wearSpots{gap:4px}
+ .wearTools .seg button,:is(#wearSpots,#wearPoses) button{height:29px;font-size:.81rem}
+ :is(#wearSpots,#wearPoses){gap:4px}
  .wearAngle{grid-column:1;margin:0;gap:2px}
  #wearSave{grid-column:2;height:34px;font-size:.82rem;padding:0 6px;gap:3px}
  .wearTools small{margin:0;font-size:11px}
@@ -902,3 +902,53 @@ dialog:has(#wear) .dialogHead{top:-21px}
  .shotTools .seg button{height:29px}
  .optrow:has(#save){flex-wrap:wrap}
 }
+#wearBase{appearance:auto;min-width:0;background:var(--light);color:var(--accent);border:0;border-radius:8px;padding:6px 7px;font-weight:500;font-family:inherit;font-size:.83rem;cursor:pointer}
+#shotMeasure{color:var(--dim);font-size:.77rem}
+@media(max-width:670px) and (orientation:portrait),(max-width:540px){
+ .wearPhoto{width:min(100%,30dvh,max(125px,calc((95dvh - 438px)/1.5)))}
+ #wearBase{font-size:12px;padding:4px 6px}
+}
+#wearYaw{position:absolute;top:9px;left:9px;padding:3px 8px;color:var(--ink);font-size:12px;background:#ffffffc9;border-radius:9px;pointer-events:none;font-variant-numeric:tabular-nums}
+#turnTip{color:var(--dim);font-size:.8rem}
+#wearFront{font-size:.82rem}
+.wearMotion .seg button{font-size:.81rem}
+.wearTools small{text-wrap:balance}
+#shotMeasure{text-wrap:balance}
+@media(max-width:367px){.wearMotion svg{display:none}.wearAngle label{font-size:12px}}
+
+#exportMount{margin-block:12px}
+#mountOptions button{flex:1;font-size:.86rem;padding:0 3px}
+.mountHelp{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0}
+.mountHelp small,#wearLimit{color:var(--dim);font-size:.79rem;line-height:1.45}
+.mountHelp .text{padding-inline:0;flex-shrink:0;font-size:.8rem}
+#shotMeasure{white-space:pre-line}
+#wearLimit{display:block;margin:6px 0}
+#wearLimit.over,#mountNote.over{color:#a55064}
+#wearMode button{font-size:.84rem}
+#wear .wearSub b{display:inline-flex;align-items:center;gap:6px}
+#wear .wearSub b:before{content:'';width:13px;height:13px;box-shadow:inset 0 0 0 1px #47365c22;border-radius:50%;background:var(--board-ink)}
+@media(max-width:740px){
+ #wearLimit{font-size:11px;margin:0}
+ .wearPhoto{width:min(100%,30dvh,max(125px,calc((95dvh - 461px)/1.5)))}
+ #wearMode button{font-size:.8rem;padding:0 2px}
+}
+@media(max-width:370px){.mountHelp{flex-wrap:wrap;gap:0}}
+
+.fillHead{display:flex;align-items:center;justify-content:space-between}
+.fillHead .text{font-size:.85rem;padding-right:0}
+#wearPoses button.activePose{box-shadow:inset 0 0 0 1px var(--accent)}
+
+.cutMode{display:flex;gap:6px;margin-bottom:8px}
+.cutMode>*{width:49%;font:inherit;color:var(--accent);background:var(--light);border:0;border-radius:8px;padding:7px;cursor:pointer}
+#dialogBody #cutAdvice{font-size:.83rem;line-height:1.5;margin:8px 0;color:var(--ink)}
+.cutTools .wearAngle,.cutKey{margin-block:8px}
+#cutCurve:empty{display:none}
+#wear.cutView{align-items:start}
+@media(max-width:670px) and (orientation:portrait),(max-width:540px){
+ .cutView .wearPhoto{width:min(100%,max(126px,calc((95dvh - 529px)/1.5)))}
+ .cutView .cutTools{font-size:13px}
+ .cutMode,.cutTools .wearAngle,.cutKey,#dialogBody #cutAdvice{margin-block:4px}
+ .cutMode>*{padding:5px}
+}
+
+#wear.cutView .wearPhoto{align-self:center}

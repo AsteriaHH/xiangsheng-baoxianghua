@@ -117,12 +117,12 @@ function portRadii(a){
 function plateMenu(advice=null){
  const d={...doc,design:copy(doc.design||plainPlate())},a=d.design;
  if(advice)Object.assign(a,advice,{cut:4});
- a.closed??={};a.profile??=0;a.gauge??=3.8;a.tpu=!!a.tpu;
+ a.closed??={};a.profile??=0;a.gauge??=3.8;a.tpu=advice?.tpu??!mountType(doc);
  const opts=(list,key)=>list.map((s,i)=>'<button data-'+key+'="'+i+'">'+s+'</button>').join('');
  dialog('底板设计','<div class="arrange plate"><div class="sample"><canvas id="cloth" width="980" height="980" aria-label="底板与孔位预览"></canvas>'+
  '<div id="mapZoom" hidden><button id="mapMinus" aria-label="缩小底板">'+ico('Minus')+'</button><button id="mapFit">100%</button><button id="mapPlus" aria-label="放大底板">'+ico('Plus')+'</button></div><p id="plateInfo"></p></div>'+
  '<div class="plateOpts"><div class="molds plateTabs">'+opts(['外形与颜色','设计孔形','绘制孔位'],'platepage')+'</div>'+
- '<section id="plateStyle"><h3>底板材质</h3><div class="molds platePair">'+opts(['彩色面料','TPU 单色'],'material')+'</div>'+
+ '<section id="plateStyle"><h3>底板材质</h3><div class="molds platePair">'+opts(['面料激光开孔','3D 打印 TPU'],'material')+'</div>'+
  '<h3>底板外形</h3><div class="molds depth">'+opts(silhouettes.slice(0,a.trim?5:4),'cut')+'</div>'+
  '<div id="inkPattern"><h3>底板纹样</h3><div class="molds weaving">'+opts(brocades,'print')+'</div></div>'+
  '<div class="weaveColors"><label>底色<input type="color" id="ground"></label><label id="otherInk">纹样色<input type="color" id="accentInk"></label><button id="inkSwap" class="text">'+ico('RefreshCcw')+'对调</button><small id="tpuHint">仅底板用单色，插片可自由配色</small></div>'+
@@ -158,7 +158,7 @@ function plateMenu(advice=null){
   setOn('gauge',portGauges.indexOf(a.gauge));$('#gauges').hidden=!!a.profile;
   $('#plateStyle').hidden=tab!==0;$('#portPanel').hidden=tab!==1;$('#portMap').hidden=$('#mapZoom').hidden=!map;
   for(const sel of ['#inkPattern','#otherInk','#inkSwap','.repeatSize','#drawInk','#clearInk'])$(sel).hidden=a.tpu;
-  $('#tpuHint').hidden=!a.tpu;
+  $('#tpuHint').hidden=!a.tpu;$('#tpuHint').textContent=mountNote(d,0);
   $('#ground').value=d.board;$('#accentInk').value=a.ink;$('#repeatScale').value=a.scale;
   $('#repeatScale').disabled=!a.print;$('#pitchInk').textContent=a.print?(a.scale*PITCH).toFixed(1)+' mm':'—';
   $('#plateInfo').textContent=(a.tpu?'TPU · ':'')+measure(d)+' · '+count+' 孔';

@@ -4,68 +4,97 @@
 const wearRatio=(1496-26)/1780;
 let wearLast=null;
 function wearPreview(){
- const withBoard=!!(base||doc.fabric||!doc.parts.length||mode==='grid');
- let cfg=wearLast?.source===doc?wearLast:{source:doc,board:withBoard,x:506,y:393,rotation:0,repeat:false,clip:false,view:0};
- const currentView=tilt&&mode==='view'?orbit:identity;
- if(!cfg.camera||cfg.origin!==currentView.join()){
-  cfg.camera=currentView.slice();cfg.origin=currentView.join()
- }
+ const cloth=mountType(doc);
+ let cfg=wearLast?.source===doc?wearLast:{source:doc,x:506,y:393,rotation:0,repeat:false,clip:false,view:0};
+ cfg.yaw??=0;
  wearLast=cfg;
  dialog('面料上身预览',
-  '<section id="wear"><div class="wearPhoto"><canvas id="wearCanvas" width="1024" height="1536" aria-label="拖动面料，或点击指定位置。方向键可微调" tabindex="0"></canvas>'+
+  '<section id="wear"><div class="wearPhoto"><canvas id="wearCanvas" width="1024" height="1536" aria-label="拖动面料，或点击指定位置。方向键可微调" tabindex="0"></canvas><output id="wearYaw" hidden></output>'+
   '<span id="wearLoading" role="status">载入女模…</span><div id="wearRule" aria-hidden="true">10 cm</div></div>'+
   '<div class="wearTools"><div class="wearHead"><strong>女模 · 178/84A</strong><button class="text" id="wearReset">'+ico('RotateCcw')+'复位</button></div>'+
   '<div class="wearMeta">身高 178 cm · 胸围参考 84 cm</div>'+
   '<div class="seg" id="wearViews"><button>全身</button><button>衣身</button><button>局部</button></div>'+
-  '<div class="wearSub"><b>面料</b><output id="wearSize"></output></div>'+
-  '<div class="seg" id="wearMode"><button>单块摆放</button><button>整裙平铺</button></div>'+
-  '<div class="wearChecks"><label><input type="checkbox" id="wearBase" '+(cfg.board||!doc.parts.length?'checked ':'')+(!doc.parts.length?'disabled':'')+'>包含底板</label><label><input type="checkbox" id="wearClip">沿裙身裁切</label></div>'+
-  '<div class="wearMotion"><div class="seg"><button id="wearMove">'+ico('Move')+'拖动摆放</button><button id="wearOrbit">'+ico('Orbit')+'3D 旋转</button></div><button id="wearFront" class="text">回正</button></div>'+
+  '<div class="wearSub"><b id="wearKind">底板</b><output id="wearSize"></output></div>'+
+  '<div class="seg" id="wearMode"><button>不满铺</button><button '+(doc.parts.length?'':'disabled')+'>花形满铺</button><button>整板满铺</button></div>'+
+  '<div class="wearChecks"><select id="wearBase" aria-label="底板制作方式"><option value="0">3D 打印 TPU</option><option value="1">面料激光开孔</option></select><label><input type="checkbox" id="wearClip">沿裙身裁切</label><span id="turnTip" hidden>左右拖动模特</span></div><span id="wearLimit"></span>'+
+  '<div class="wearMotion"><div class="seg"><button id="wearMove">'+ico('Move')+'拖动摆放</button><button id="wearOrbit">'+ico('Orbit')+'模特 3D</button></div><button id="wearFront" class="text">回正</button></div>'+
+  '<div id="wearPoses" hidden><button>正面</button><button>侧面</button><button>背面</button><button>另一侧</button></div>'+
   '<div id="wearSpots"><button>肩头</button><button>胸前</button><button>腰侧</button><button>裙摆</button></div>'+
-  '<div class="wearAngle"><label for="wearAngle">旋转</label><input id="wearAngle" type="range" min="-180" max="180" step="1"><output id="wearDeg"></output></div>'+
+  '<div class="wearAngle"><label for="wearAngle">排花方向</label><input id="wearAngle" type="range" min="-180" max="180" step="1"><output id="wearDeg"></output></div>'+
   '<div class="wearOutputs"><button class="outlined" id="wearCut" disabled>裁片建议</button><button class="primary" id="wearSave" disabled>'+ico('Download')+'保存上身图</button></div>'+
-  '<small>AI 女模正面比例示意，未模拟面料垂坠。</small></div>'+cutTools()+'</section>',true);
+  '<small>正面为 AI 女模，转身为 3D 人台，未模拟垂坠。</small></div>'+cutTools()+'</section>',true);
  const c=$('#wearCanvas'),ctx=c.getContext('2d'),pic=new Image(),tile=document.createElement('canvas');
  const clip=$('#wearClip'),board=$('#wearBase'),angle=$('#wearAngle'),save=$('#wearSave');
+ board.value=String(cloth);
+ $('#wearKind').style.setProperty('--board-ink',doc.board);
+ if(!doc.parts.length)cfg.compact=false;
  const dress=new Path2D('M393 269 Q432 262 452 249 C469 278 546 281 562 250 Q584 264 622 272 Q611 301 617 354 C618 394 600 453 596 482 C586 541 610 553 632 634 C655 729 660 908 686 1069 C641 1096 407 1094 322 1070 C346 944 348 755 376 642 C391 582 420 544 416 497 C415 462 394 412 395 365 Q404 297 393 269Z');
  const spots=[[430,305],[506,393],[550,506],[511,946]];
- let viewport,sw,sh,ready=false,drag=null,pattern,raf,spinning=false,pendingMesh=false,metrics,assess,plan,original,shift;
+ let form,cutLayer,cutKey;
+ let viewport,sw,sh,ready=false,drag=null,pattern,raf,spinning=false,viewer,assess,plan,original;
  function material(){
-  const box=boardBounds(doc);
-  let l=box.l-.57,r=box.r+.57,t=-box.t-.57,b=-box.b+.57;
-  if(!board.checked){
-   const proj=projection(false),points=[];
-   for(const o of geometry(doc.parts).values())points.push(...piecePath(o,proj).points);
-   [l,t,r,b]=bounds(points)
+  const box=boardBounds(doc),compact=cfg.repeat&&cfg.compact&&doc.parts.length;
+  // Keep the real mounts, custom apertures and colour. Crop empty margins
+  // on cell boundaries only in the repeating flower swatch.
+  if(compact){
+   const flower=flowerBounds(doc.parts);
+   box.l=Math.max(box.l,flower.l-1);box.r=Math.min(box.r,flower.r+1);
+   box.b=Math.max(box.b,flower.b-1);box.t=Math.min(box.t,flower.t+1);
+   box.w=box.r-box.l+1;box.h=box.t-box.b+1
   }
-  const width=(r-l)*PITCH,height=(b-t)*PITCH;
+  const width=compact?box.w*PITCH:panelMM(box.w),height=compact?box.h*PITCH:panelMM(box.h);
+  $('#wearKind').textContent=compact?'花形循环':'底板';
+  const note=$('#wearLimit');
+  note.textContent=mountNote(doc,+board.value,cfg.repeat);
+  note.classList.toggle('over',!+board.value&&(doc.size>37||nRows(doc)>37));
   $('#wearSize').textContent=width.toFixed(1)+' × '+height.toFixed(1)+' mm';
-  const model=solidParts(doc,board.checked);
-  metrics={w:r-l,h:b-t,depth:model.depth,center:[(l+r)/2,-(t+b)/2,model.center[2]]};
-  mesh(false)
- }
- // Project the same bent meshes as the main editor. One board pitch always
- // occupies the same physical distance, including at oblique viewing angles.
- function mesh(fast){
-  const {w,h,depth,center}=metrics,m=cfg.camera;
-  const extent=i=>Math.max(.01,Math.abs(m[i])*w+Math.abs(m[i+1])*h+Math.abs(m[i+2])*depth);
-  const across=extent(0),down=extent(3);
-  sw=across*PITCH*wearRatio;sh=down*PITCH*wearRatio;
-  const unit=Math.min(PITCH*(fast?1.8:5),(fast?460:1440)/Math.max(across,down));
-  tile.width=Math.max(1,Math.ceil(across*unit));tile.height=Math.max(1,Math.ceil(down*unit));
-  renderSpace(tile,doc,{base:board.checked,camera:{center},orbit:m,unit,fast,export:true});
-  pendingMesh=false;
-  pattern=ctx.createPattern(tile,'repeat')
+  sw=width*wearRatio;sh=height*wearRatio;
+  const unit=Math.min(PITCH*5,1440/Math.max(box.w+.14,box.h+.14));
+  tile.width=Math.ceil(width/PITCH*unit);tile.height=Math.ceil(height/PITCH*unit);
+  const textile=+board.value,center=[(box.l+box.r)/2,(box.t+box.b)/2,0];
+  renderSpace(tile,mountedArt(doc,textile),{base:true,camera:{center},orbit:identity,unit,export:true,
+   studio:mem=>{
+    if(textile)threads(mem,identity,unit,tile.width/2,tile.height/2);
+    const {owner,img,z,w}=mem,near=Math.max(1,Math.round(unit*.1));
+    for(let i=near*(w+1);i<owner.length;i++){
+     if(owner[i]!==0)continue;
+     let gain=.98;
+     for(let k=1;k<=4;k++){
+      const j=i-Math.floor(near*k*(w+.55));
+      if(owner[j]>0&&z[j]>.09*k)gain-=.071
+     }
+     for(let k=0;k<3;k++)img.data[i*4+k]*=gain
+    }
+   }});
+  pattern=ctx.createPattern(tile,'repeat');
+  viewer?.update(tile)
  }
  function frame(){
   const width=[1024,620,390][cfg.view],height=width*1.5;
-  const x=cfg.view===2?cfg.x:506,y=cfg.view===2?cfg.y:cfg.view===1?clamp(cfg.y,665,900):665;
+  const x=cfg.view===2&&!spinning?cfg.x:506,y=cfg.view===2?cfg.y:cfg.view===1?clamp(cfg.y,665,900):665;
   viewport={x:clamp(x-width/2,0,1024-width),y:clamp(y-height/2,0,1536-height),width,height};
   $('#wearRule').style.width=100*wearRatio/width*100+'%'
  }
- function paint(){
+ function paint(full=false){
   if(!ready||!c.isConnected)return;
-  if(pendingMesh)mesh(!!drag?.spin);
+  if(spinning){
+   form??=dressForm();
+   if(!viewer){viewer=formViewer(form);viewer.update(tile)}
+   if(original){
+    const key=[cfg.x,cfg.y,cfg.rotation,allowance.value,$('#cutStyle').value].join();
+    if(cutKey!==key){
+     cutLayer??=document.createElement('canvas');cutLayer.width=1200;cutLayer.height=1800;
+     const g=cutLayer.getContext('2d');g.setTransform(2,0,0,2,600,-410);
+     g.save();g.translate(form.origin(cfg),cfg.y);g.rotate(cfg.rotation*Math.PI/180);g.drawImage(tile,-sw/2,-sh/2,sw,sh);g.restore();
+     plan=assess(g,cfg,+allowance.value,true);viewer.update(cutLayer);cutKey=key
+    }
+    viewer.draw(ctx,viewport,{...cfg,x:506,y:655,rotation:0},600,900,!!drag)
+   }else viewer.draw(ctx,viewport,cfg,sw,sh,full!==true&&!!drag);
+   const deg=(Math.round(cfg.yaw*180/Math.PI)%360+360)%360;
+   $('#wearYaw').textContent='转身 '+deg+'°';
+   all('#wearPoses button').forEach((b,i)=>{b.classList.toggle('activePose',i*90===deg);b.setAttribute('aria-pressed',i*90===deg)});
+   return
+  }
   const v=viewport,z=c.width/v.width;
   ctx.setTransform(z,0,0,z,-v.x*z,-v.y*z);
   ctx.imageSmoothingQuality='high';
@@ -93,7 +122,7 @@ function wearPreview(){
   cancelAnimationFrame(raf);raf=requestAnimationFrame(paint)
  }
  function sync(){
-  for(const [name,idx] of [['wearViews',cfg.view],['wearMode',+cfg.repeat]]){
+  for(const [name,idx] of [['wearViews',cfg.view],['wearMode',cfg.repeat?cfg.compact?1:2:0]]){
    all('#'+name+' button').forEach((b,i)=>{b.classList.toggle('on',idx===i);b.setAttribute('aria-pressed',idx===i)})
   }
   clip.disabled=cfg.repeat;clip.checked=cfg.repeat||cfg.clip;
@@ -121,7 +150,7 @@ function wearPreview(){
   if(e.button!==0||drag||!ready)return;
   c.setPointerCapture(e.pointerId);
   if(spinning){
-   drag={id:e.pointerId,spin:true,x:e.clientX,y:e.clientY,origin:cfg.camera};
+   drag={id:e.pointerId,spin:true,x:e.clientX,y:e.clientY,origin:cfg.yaw};
    c.classList.add('held');return
   }
   const [x,y]=at(e),a=-cfg.rotation*Math.PI/180,dx=x-cfg.x,dy=y-cfg.y;
@@ -129,52 +158,58 @@ function wearPreview(){
   drag={id:e.pointerId,x,y,dx:inside?dx:0,dy:inside?dy:0,moved:false};
   c.classList.add('held')
  };
- function rotateFabric(e){
-  const rate=Math.PI/c.clientWidth;
-  cfg.camera=rotateView(drag.origin,(e.clientX-drag.x)*rate,(e.clientY-drag.y)*rate);
-  pendingMesh=true;redrawWear()
+ function turnModel(e){
+  cfg.yaw=drag.origin+(e.clientX-drag.x)*Math.PI*1.5/c.clientWidth;
+  redrawWear()
  }
  c.onpointermove=e=>{
   if(drag?.id!==e.pointerId)return;
-  if(drag.spin){rotateFabric(e);return}
+  if(drag.spin){turnModel(e);return}
   const [x,y]=at(e);
   if(!drag.moved&&Math.hypot(x-drag.x,y-drag.y)<2)return;
   drag.moved=true;place(x-drag.dx,y-drag.dy)
  };
  c.onpointerup=e=>{
   if(drag?.id!==e.pointerId)return;
-  if(drag.spin){rotateFabric(e);drag=null;c.classList.remove('held');return}
+  if(drag.spin){turnModel(e);drag=null;c.classList.remove('held');return}
   const [x,y]=at(e);
   if(!drag.moved){cfg.x=x;cfg.y=y;redrawWear()}else place(x-drag.dx,y-drag.dy);
   drag=null;c.classList.remove('held')
  };
- c.onlostpointercapture=c.onpointercancel=e=>{if(drag?.id===e.pointerId){if(drag.spin){pendingMesh=true;redrawWear()}drag=null;c.classList.remove('held')}};
+ c.onlostpointercapture=c.onpointercancel=e=>{if(drag?.id===e.pointerId){if(drag.spin){redrawWear()}drag=null;c.classList.remove('held')}};
  c.onkeydown=e=>{
   const offset={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
   if(!offset)return;
   e.preventDefault();const step=wearRatio*(e.shiftKey?10:1);
+  if(spinning){cfg.yaw+=(offset[0]||offset[1])*Math.PI/(e.shiftKey?6:36);redrawWear();return}
   place(cfg.x+offset[0]*step,cfg.y+offset[1]*step)
  };
  function gesture(on){
   spinning=on;
+  $('#wearYaw').hidden=!on;$('#wearFront').textContent=on?'回正':'复位角度';
+  $('#wearSpots').hidden=on;$('#wearPoses').hidden=!on;
+  $('#wearClip').parentElement.hidden=on;
+  $('#turnTip').hidden=!on;
   for(const [selector,active] of [['#wearMove',!on],['#wearOrbit',on]]){
    $(selector).classList.toggle('on',active);$(selector).setAttribute('aria-pressed',active)
   }
-  c.setAttribute('aria-label',on?'拖动旋转面料的三维视角':'点按或拖动摆放面料，方向键微调')
+  frame();redrawWear();
+  c.setAttribute('aria-label',on?'左右拖动旋转女模和裙身，方向键微调':'点按或拖动摆放面料，方向键微调')
  }
  $('#wearMove').onclick=()=>gesture(false);
  $('#wearOrbit').onclick=()=>gesture(true);
- $('#wearFront').onclick=()=>{cfg.camera=identity.slice();cfg.rotation=0;pendingMesh=true;gesture(false);sync()};
+ $('#wearFront').onclick=()=>{if(spinning)cfg.yaw=0;else cfg.rotation=0;sync()};
+ all('#wearPoses button').forEach((b,i)=>b.onclick=()=>{cfg.yaw=i*Math.PI/2;redrawWear()});
  gesture(false);
  all('#wearSpots button').forEach((b,i)=>b.onclick=()=>{[cfg.x,cfg.y]=spots[i];frame();redrawWear()});
  all('#wearViews button').forEach((b,i)=>b.onclick=()=>{cfg.view=i;frame();sync()});
- all('#wearMode button').forEach((b,i)=>b.onclick=()=>{cfg.repeat=!!i;sync()});
+ all('#wearMode button').forEach((b,i)=>b.onclick=()=>{cfg.repeat=!!i;cfg.compact=i===1;material();sync()});
  angle.oninput=()=>{cfg.rotation=Number(angle.value);$('#wearDeg').textContent=cfg.rotation+'°';redrawWear()};
- board.onchange=()=>{cfg.board=board.checked;material();redrawWear()};clip.onchange=()=>{cfg.clip=clip.checked;redrawWear()};
+ board.onchange=()=>{mountedChoice.value=+board.value;material();redrawWear()};clip.onchange=()=>{cfg.clip=clip.checked;redrawWear()};
  $('#wearReset').onclick=()=>{
-  Object.assign(cfg,{x:506,y:393,rotation:0,view:0,repeat:false,clip:false});
-  cfg.camera=identity.slice();gesture(false);
-  cfg.board=board.checked=withBoard;material();frame();sync()
+  Object.assign(cfg,{x:506,y:393,rotation:0,view:0,repeat:false,compact:false,clip:false});
+  cfg.yaw=0;gesture(false);
+  material();frame();sync()
  };
  const cuts=$('#wearCut'),allowance=$('#cutAllowance');
  function showCutView(index){
@@ -183,31 +218,35 @@ function wearPreview(){
   frame();redrawWear()
  }
  all('#cutViews button').forEach((button,i)=>button.onclick=()=>showCutView(i));
+ function cutTurn(on){
+  cutKey=null;gesture(on);
+  $('#turnCut').textContent=on?'返回摆放':'3D 曲面检查';
+  $('.cutTools .wearMeta').textContent=on?'左右拖动转身 · 虚线为参考缝线':'单块前片 · 拖动调整位置';
+  paint()
+ }
+ $('#turnCut').onclick=()=>{if(!spinning)cfg.yaw=cfg.x>506?-.54:.54;cutTurn(!spinning)};
+ $('#cutStyle').onchange=()=>{if(!spinning)cfg.yaw=0;cutTurn(true)};
  cuts.onclick=()=>{
-  original={cfg,spinning,board:board.checked};
-  assess??=panelAdvisor(doc,dress);
-  const before=metrics.center;
-  cfg={...cfg,repeat:false,clip:false,camera:identity.slice()};
-  board.checked=true;gesture(false);material();
-  const radians=cfg.rotation*Math.PI/180,cs=Math.cos(radians),sn=Math.sin(radians);
-  const dx=metrics.center[0]-before[0],dy=before[1]-metrics.center[1];
-  shift=[(dx*cs-dy*sn)*PITCH*wearRatio,(dy*cs+dx*sn)*PITCH*wearRatio];
-  cfg.x+=shift[0];cfg.y+=shift[1];
-  $('#wear').classList.add('cutView');showCutView(cfg.view===0?1:cfg.view);paint()
+  original={cfg,spinning};
+  form??=dressForm();assess??=panelAdvisor(doc,dress,form);
+  cfg={...cfg,repeat:false,clip:false};
+  gesture(false);material();
+  $('#wear').classList.add('cutView');showCutView(cfg.view===0?1:cfg.view);if(original.spinning&&Math.cos(cfg.yaw)<.15)cfg.yaw=.54;cutTurn(original.spinning)
  };
  allowance.oninput=()=>{$('#cutMM').textContent=allowance.value+' mm';redrawWear()};
  $('#cutBack').onclick=()=>{
   const {x,y}=cfg;
-  cfg=original.cfg;cfg.x=x-shift[0];cfg.y=y-shift[1];
-  board.checked=original.board;gesture(original.spinning);original=null;
+  cfg=original.cfg;cfg.x=x;cfg.y=y;
+  gesture(original.spinning);original=null;
   $('#wear').classList.remove('cutView');material();frame();sync()
  };
  $('#cutResize').onclick=()=>boardSizes();
  $('#cutMove').onclick=()=>{modal.close();go('grid');msg('点击已占孔，移开靠边的插片')};
  $('#cutApply').onclick=()=>{paint();if(plan&&!$('#cutApply').disabled)plateMenu(plan)};
  save.onclick=()=>{
-  paint();const a=document.createElement('a');a.download='相生-面料上身-178-84A.png';
-  a.href=c.toDataURL('image/png');a.click()
+  paint(true);const a=document.createElement('a');a.download='相生-面料上身-178-84A.png';
+  try{a.href=c.toDataURL('image/png');a.click()}
+  catch{msg('请用网站或离线单文件版保存上身图')}
  };
  pic.onload=()=>{
   if(!c.isConnected)return;
