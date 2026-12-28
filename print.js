@@ -17,7 +17,7 @@ function sampleCard(i){
  return '<div><svg aria-hidden="true" viewBox="0 0 98 74"><rect x="6" y="6" width="86" height="62" rx="4" fill="'+['#d3c3e8','#a48ac7','#d3c3e8'][i]+'"/><g fill="#fff">'+dots+tabs+'</g></svg><b>'+portGauges[i]+' mm</b><small>'+['1 个缺口','2 个缺口 · 先试','3 个缺口'][i]+'</small></div>'
 }
 function printMenu(settings={}){
- const parts=doc.parts.filter(q=>q.k>=0&&q.k<=10),skip=doc.parts.length-parts.length,colorsUsed=[...new Set(parts.map(o=>o.color))];
+ const parts=printableParts(doc),skip=doc.parts.length-parts.length,colorsUsed=[...new Set(parts.map(o=>o.color))];
  const plate=printBoard(doc),design=doc.design||{},hearts=parts.some(o=>o.k>=7);
  const gauge=design.profile?portNames[design.profile]+'孔形':'收紧孔 '+(design.gauge||3.8)+' mm';
  const over=plate.w>37||plate.h>37;
@@ -29,10 +29,10 @@ function printMenu(settings={}){
  '<p><span class="guideDots" aria-hidden="true"><i></i><i></i><i></i></span>双导塞同排隔一孔，先穿一侧再压另一侧。平背款用外圈四孔穿瓣固定。</p></section>'+
  '<section id="boardJob" hidden><div class="boardThumb"><canvas id="jobThumb" width="300" height="300"></canvas><div><b>'+silhouettes[design.cut||0]+' · '+availableCount(doc)+' 孔</b><p>'+info+'<br>'+gauge+'</p><button class="text" id="tunePort">修改孔形</button></div></div>'+
  '<p>按当前外形和开孔位置生成单色 TPU 底板。彩色纹样仅供预览，整板打印前请先试扣。</p>'+(design.profile?'<p class="jobAlert">自选孔形可能过松或过紧，试扣小样仅对应三档收紧孔。':'<p hidden>')+'</p></section>'+
- '<section id="catalogJob" hidden><label>打印范围<select id="jobScope"><option value="all">花瓣和花心</option><option value="petals">只打花瓣</option><option value="hearts">只打花心</option></select></label><label>按颜色分盘<select id="jobColor"><option value="-1">全部同料打印</option>'+options(colorsUsed.map((v,i)=>(i+1)+' · '+(colors.find(q=>q[1]===v)?.[0]||'自定色')+' '+(/^#[0-9a-f]{6}$/i.test(v)?v:'')))+'</select></label>'+
+ '<section id="catalogJob" hidden><label>打印范围<select id="jobScope"><option value="all">花瓣和花心</option><option value="petals">只打花瓣</option><option value="hearts">只打花心</option>'+libraryHeartOptions()+'</select></label><label>按颜色分盘<select id="jobColor"><option value="-1">全部同料打印</option>'+options(colorsUsed.map((v,i)=>(i+1)+' · '+(colors.find(q=>q[1]===v)?.[0]||'自定色')+' '+(/^#[0-9a-f]{6}$/i.test(v)?v:'')))+'</select></label>'+
  '<label '+(hearts?'':'hidden')+'>花心固定<select id="jobHeart"><option value="H">左右双导塞</option><option value="N">平背 · 外圈穿瓣</option></select></label>'+
- '<label id="batchLabel" hidden>本次分盘<select id="jobBatch"></select></label><div id="jobCounts"></div><p>按实际数量平铺，每盘使用一种耗材。平背花心保留四个穿瓣孔，画布按双导塞预留位置。</p>'+
- (skip?'<p class="jobAlert">有 '+skip+' 片自绘插片仅供预览，未加入打印任务。</p>':'')+'</section>'+
+ '<label id="batchLabel" hidden>本次分盘<select id="jobBatch"></select></label><div id="jobCounts"></div><button id="jobSTL" class="primary">下载本盘 STL</button><p id="jobTip"></p>'+
+ (skip?'<p class="jobAlert">有 '+skip+' 片自绘花瓣仅供预览，未加入打印任务。</p>':'')+'</section>'+
  '<button class="text" id="previewJob" hidden>在打印板上预览尺寸</button><label>实际耗材<select id="jobTPU"><option value="">请选择 TPU</option>'+options(stockTPU,3)+'</select></label>'+
  '<p class="jobSpec">拓竹 X2D　/　0.4 mm 喷嘴　/　工程材料打印板</p>'+
  '<div class="jobAlert" id="jobIssue" role="status"></div><div class="actions"><button class="outlined" id="jobFile">下载任务</button><button class="primary" id="jobLink">发送到 Bambu Studio</button></div>'+
@@ -44,7 +44,8 @@ function printMenu(settings={}){
  function refresh(reset=true){
   all('[data-job]').forEach((b,i)=>{b.classList.toggle('on',i===tab);b.setAttribute('aria-pressed',i===tab?'true':'false')});
   ['#calJob','#boardJob','#catalogJob'].forEach((s,i)=>$(s).hidden=i!==tab);
-  let job={kind:'test'},error='';
+  let job={kind:'test'},error='',helper=true;
+  mat.parentElement.hidden=$('.printJob .actions').hidden=$('.printJob .jobFoot').hidden=false;
   $('#previewJob').hidden=!tab;$('#previewJob').textContent='在打印板上预览尺寸';
   if(tab===1){
    job=plate;
@@ -54,24 +55,31 @@ function printMenu(settings={}){
   }
   if(tab===2){
    const scope=$('#jobScope').value;
-   const selected=parts.filter(o=>(scope==='all'||(scope==='hearts')===(o.k>=7))&&(filter.value==='-1'||o.color===colorsUsed[+filter.value]));
+   filter.parentElement.hidden=scope.startsWith('one-');
+   const selected=printSelection(parts,scope,filter.value,colorsUsed);
    heart.parentElement.hidden=!selected.some(o=>o.k>=7);
-   const n=Math.ceil(selected.length/16);
-   if(reset)batch.innerHTML=options(Array.from({length:n},(_,i)=>'第 '+(i+1)+' / '+n+' 盘'));
+   const pages=flatPages(selected,heart.value),n=pages.length;
+   if(reset||batch.options.length!==n)batch.innerHTML=options(Array.from({length:n},(_,i)=>'第 '+(i+1)+' / '+n+' 盘'));
    $('#batchLabel').hidden=n<2;
-   const offset=16*Number(batch.value);
-   const items=selected.slice(offset,offset+16).map(o=>o.k<7?stockPetals[o.k]:heart.value+'ABCD'[o.k-7]);
+   const tray=pages[+batch.value]||[],items=tray.map(t=>t.key);
    job={kind:'parts',items};
-   if(selected.slice(offset,offset+16).some(o=>scaleOf(o)!==1)){
-    error='这盘含缩放插片。请打开打印板预览，下载实际尺寸的 STL。';
-    $('#previewJob').textContent='查看排版并下载 STL'
-   }
-   $('#jobCounts').textContent='本盘 '+items.length+' 件　'+[...new Set(items)].map(k=>k+' × '+items.filter(q=>q===k).length).join('　');
-   if(!items.length)error=parts.length?'没有匹配的插片，请更换范围或颜色。':'请先在画布放置内置花瓣或花心。'
+   const custom=tray.some(t=>t.o.k>=12),direct=custom||tray.some(t=>scaleOf(t.o)!==1);
+   const labels=tray.map(({key,o})=>o.k>=7?names[o.k]+(scaleOf(o)!==1?' '+Math.round(100*scaleOf(o))+'%':''):key);
+   $('#jobCounts').textContent='本盘 '+items.length+' 件　'+[...new Set(labels)].map(k=>k+' × '+labels.filter(q=>q===k).length).join('　');
+   $('#jobSTL').disabled=!tray.length;
+   $('#jobSTL').onclick=()=>downloadPlate(tray,1+Number(batch.value));
+   $('#jobTip').textContent=!tray.length?'可在打印范围中直接选一枚花心，无需放上底板。':
+    (direct?'自绘花心和缩放件请用 STL，按 100% 导入切片软件试打。':'下载 STL 无需选择耗材。用打印助手时请先选择 TPU。')+
+    (custom&&heart.value==='N'?' 自绘平背保留原图镂空，请先确认穿瓣孔。':'');
+   $('#jobTPU').parentElement.hidden=direct;
+   $('.printJob .actions').hidden=direct;
+   $('.printJob .jobFoot').hidden=direct;
+   if(!items.length)error='没有匹配的插片，请更换范围或颜色。';
+   if(direct)helper=false;
   }
   $('#jobIssue').textContent=error;
-  $('#jobFile').disabled=$('#jobLink').disabled=!!error||!mat.value;
-  token=error||!mat.value?'':btoa(JSON.stringify({...job,material:+mat.value})).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  $('#jobFile').disabled=$('#jobLink').disabled=!!error||!helper||!mat.value;
+  token=error||!helper||!mat.value?'':btoa(JSON.stringify({...job,material:+mat.value})).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
   label=['试扣','底板','插片-'+(1+Number(batch.value))][tab];
  }
  all('[data-job]').forEach((b,i)=>b.onclick=()=>{tab=i;refresh()});
@@ -86,5 +94,5 @@ function printMenu(settings={}){
   a.href=URL.createObjectURL(new Blob([token],{type:'application/octet-stream'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
  };
  refresh()
- if(settings.page>0&&tab===2){batch.value=String(settings.page);refresh(false)}
+ if(settings.page>0&&tab===2){batch.value=String(Math.min(settings.page,batch.options.length-1));refresh(false)}
 }

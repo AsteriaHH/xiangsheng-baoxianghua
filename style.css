@@ -993,7 +993,9 @@ dialog:has(#wear) .dialogHead{top:-21px}
 #fitList i{justify-self:end;width:auto;height:auto;background:none}
 #fitList span{justify-self:start}
 #slotPicker,#anchorChoice{flex-wrap:wrap;justify-content:center}
-[data-act=editSlots]{font-size:13px;width:100%;height:32px;color:var(--accent);margin-bottom:6px}
+#jobSTL{width:100%;margin-top:10px}
+#bedSTL:not([hidden]){margin-top:6px}
+[data-act=printHeart],[data-act=editSlots]{font-size:13px;width:100%;height:32px;color:var(--accent);margin-bottom:6px}
 #sketchPane{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,.85fr);gap:20px;align-items:center}
 #sketchPane .sketchView{align-items:center}
 #sketchPane .sketchView figure:only-child{max-width:300px;margin:auto}

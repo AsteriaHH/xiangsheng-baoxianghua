@@ -20,6 +20,15 @@ function scaledXY(o,x,y){
  if(s===1)return [x,y];
  if(o.k<0)return [x*s,y*s];
  const {w,h}=dimensionsOf(o.k);
+ // Imported hearts have no fixed outer threading slots. Keep only the
+ // two press-stud roots rigid and scale the remaining material smoothly.
+ if(o.k>=12){
+  const stretch=(v,size,hold)=>{
+   const amount=Math.max(0,Math.abs(v)*PITCH-hold),room=size*PITCH/2-hold;
+   return v+Math.sign(v)*amount*(s-1)*size/2/Math.max(room,1.4)
+  };
+  return [stretch(x,w,8.4),stretch(y,h,1.2)]
+ }
  // Keep the push studs and the four 3.7 mm threading openings intact.
  if(o.k>=7){
   const axis=(v,length)=>{
@@ -92,7 +101,7 @@ function sizeDialog(){
   $('#scaleLess').disabled=pct===min;$('#scaleMore').disabled=pct===max;
   const ok=validArt(s.proposed),note=$('#sizeNote');
   $('#useSize').disabled=!ok;note.hidden=ok&&o.k>=0&&o.k<=10;
-  note.textContent=ok?'自绘插片只预览，不加入打印':'当前长度够不到原扣孔，请调大或先移位';
+  note.textContent=ok?(o.k>=12?'自绘花心可按实际尺寸导出 STL':'自绘花瓣只预览，不加入打印'):'当前长度够不到原扣孔，请调大或先移位';
   redraw()
  }
  function finish(apply){

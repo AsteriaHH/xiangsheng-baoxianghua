@@ -246,7 +246,7 @@ function sketchDialog(img,heart=false,existing=null){
  '<div class="punchTools"><div id="inkTools" '+(existing?'hidden':'')+'><label>旋转线稿 <input id="angle" type="range" min="-180" max="180" value="0" step="1"><output id="degrees"></output></label>'+
  '<label>'+(heart?'简化程度':'AI 融合')+' <input type="range" id="blend" min="0" max="100" value="30"><output id="mix"></output></label>'+
  '<label><input type="checkbox" id="mirror">左右对称</label></div>'+controls+
- '<div id="sketchError" role="status"></div><p class="note">'+(heart?'金点标出左右按塞位置。保留原形时按上传轮廓简化。':'拖动预览中的孔，或点片身移动当前孔。可设 1–6 个孔，金边为选中孔。')+'原图只在本机处理，自绘片仅供搭配预览。</p></div></section>'+
+ '<div id="sketchError" role="status"></div><p class="note">'+(heart?'金点标出左右按塞位置。保留原形时按上传轮廓简化。':'拖动预览中的孔，或点片身移动当前孔。可设 1–6 个孔，金边为选中孔。')+(heart?'原图只在本机处理，加入插片库后可单独下载 STL。':'原图只在本机处理，自绘花瓣仅供搭配预览。')+'</p></div></section>'+
  '<div class="actions"><button data-act="import" class="outlined">重新选图</button><button class="primary" id="useSketch">'+(existing?'另存为新花瓣':'加入插片库')+'</button></div>',true);
  let length=existing?.length||6,record,input,degree,base,factor,sel=0,dragging=null;
  let slots=copy(existing?.slots||defaultSlots());
