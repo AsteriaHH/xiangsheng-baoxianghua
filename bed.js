@@ -156,7 +156,7 @@ function drawnHeart(o,studs){
  const roots=[];
  if(studs){
   const profile=[[.72,.50,1.55,.62],[.88,.57,1.48,.62],[1.30,.57,1.48,.62],[1.40,.57,1.61,.62],
-    [2.12,.57,2.24,.62],[2.28,.57,2.24,.62],[3.09,.43,1.23,.52],[3.20,.43,1.22,.52]];
+    [2.12,.57,2.36,.62],[2.28,.57,2.36,.62],[3.09,.43,1.23,.52],[3.20,.43,1.22,.52]];
   const art=sketches[o.k-12],dx=art.width/(art.w-6),dy=art.length/(art.h-5);
   // Select a rectangle of complete grid cells around each foot. Replace
   // only those top triangles; never bury separate solids in the base.

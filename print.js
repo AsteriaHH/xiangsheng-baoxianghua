@@ -25,7 +25,7 @@ function printMenu(settings={}){
  const options=(list,offset=0)=>list.map((label,i)=>'<option value="'+(i+offset)+'">'+label+'</option>').join('');
  dialog('3D 打印','<div class="printJob"><div class="molds plateTabs">'+['试扣小样','当前底板','花瓣与花心'].map((v,i)=>'<button data-job="'+i+'">'+v+'</button>').join('')+'</div>'+
  '<section id="calJob"><div class="swatchRow">'+portGauges.map((v,i)=>sampleCard(i)).join('')+'</div>'+
- '<p>一盘含三块试板、03 花瓣和两枚 B 花心。先试中间档，松了换小孔，难穿换大孔。</p>'+
+ '<p>一盘含三块试板、加宽卡头的 03 花瓣和两枚 B 花心。先试中间档，松了换小孔，难穿换大孔。</p>'+
  '<p><span class="guideDots" aria-hidden="true"><i></i><i></i><i></i></span>双导塞同排隔一孔，先穿一侧再压另一侧。平背款用外圈四孔穿瓣固定。</p></section>'+
  '<section id="boardJob" hidden><div class="boardThumb"><canvas id="jobThumb" width="300" height="300"></canvas><div><b>'+silhouettes[design.cut||0]+' · '+availableCount(doc)+' 孔</b><p>'+info+'<br>'+gauge+'</p><button class="text" id="tunePort">修改孔形</button></div></div>'+
  '<p>按当前外形和开孔位置生成单色 TPU 底板。彩色纹样仅供预览，整板打印前请先试扣。</p>'+(design.profile?'<p class="jobAlert">自选孔形可能过松或过紧，试扣小样仅对应三档收紧孔。':'<p hidden>')+'</p></section>'+
@@ -36,7 +36,7 @@ function printMenu(settings={}){
  '<button class="text" id="previewJob" hidden>在打印板上预览尺寸</button><label>实际耗材<select id="jobTPU"><option value="">请选择 TPU</option>'+options(stockTPU,3)+'</select></label>'+
  '<p class="jobSpec">拓竹 X2D　/　0.4 mm 喷嘴　/　工程材料打印板</p>'+
  '<div class="jobAlert" id="jobIssue" role="status"></div><div class="actions"><button class="outlined" id="jobFile">下载任务</button><button class="primary" id="jobLink">发送到 Bambu Studio</button></div>'+
- '<p class="jobFoot">在 Mac 上用相生打印助手切片，检查预览后在 Bambu Studio 确认打印。若未弹出助手，请下载并双击 .xsprint 文件。</p></div>');
+ '<p class="jobFoot">加宽卡头请用相生打印助手 1.1 或直接下载插片 STL。旧助手仍会生成原尺寸卡头。</p></div>');
  const mat=$('#jobTPU'),batch=$('#jobBatch'),filter=$('#jobColor'),heart=$('#jobHeart');
  let tab=settings.tab??0,token='',label='';
  $('#jobScope').value=settings.scope||'all';filter.value=settings.ink??'-1';heart.value=settings.heart||'H';mat.value=settings.material||'';
@@ -69,7 +69,8 @@ function printMenu(settings={}){
    $('#jobSTL').disabled=!tray.length;
    $('#jobSTL').onclick=()=>downloadPlate(tray,1+Number(batch.value));
    $('#jobTip').textContent=!tray.length?'可在打印范围中直接选一枚花心，无需放上底板。':
-    (direct?'自绘花心和缩放件请用 STL，按 100% 导入切片软件试打。':'下载 STL 无需选择耗材。用打印助手时请先选择 TPU。')+
+    (direct?'自绘花心和缩放件使用 STL，按 100% 导入切片软件试打。':'下载 STL 无需选择耗材。用打印助手请先选择 TPU。')+
+    (tray.some(t=>t.o.k>=7)&&heart.value==='H'?' 双导塞头宽 4.72 mm。':'')+
     (custom&&heart.value==='N'?' 自绘平背保留原图镂空，请先确认穿瓣孔。':'');
    $('#jobTPU').parentElement.hidden=direct;
    $('.printJob .actions').hidden=direct;

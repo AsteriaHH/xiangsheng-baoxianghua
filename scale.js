@@ -33,7 +33,7 @@ function scaledXY(o,x,y){
  if(o.k>=7){
   const axis=(v,length)=>{
    const z=Math.abs(v)*PITCH,extra=length*(s-1)/2;
-   const ratio=z<11?clamp((z-8.8)/2.2,0,1)*.41:
+   const ratio=z<11?clamp((z-8.86)/2.14,0,1)*.41:
     .41+.59*clamp((z-14.85)/(length*PITCH/2-14.85),0,1);
    return v+Math.sign(v)*extra*ratio
   };
