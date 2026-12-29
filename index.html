@@ -4,13 +4,14 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#faf9fc"><title>相生 · 宝相花工坊</title>
 <meta name="description" content="自由选孔，叠插花瓣，搭配颜色，创作与导出自己的宝相花。">
-<link rel="icon" href="mark.svg?v=f87f82be8d" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=cb77d19715">
+<link rel="icon" href="mark.svg?v=f87f82be8d" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=2bbee7ece8">
 </head>
 <body>
 <header>
  <div class="brand"><img src="mark.svg?v=f87f82be8d" alt="" width="40" height="40"><b>相生</b><i></i><h1>宝相花工坊</h1></div>
  <div class="quick">
-  <div class="rollTools"><button data-act="roll" data-ico="Dices"><span id="rollName">随机一朵</span></button><button data-act="rollOpts" data-ico="SlidersHorizontal" aria-haspopup="dialog" aria-label="随机一朵的成型方式和花瓣层数" title="成型方式和花瓣层数"></button></div>
+  <div class="rollTools"><button data-act="roll" data-ico="Dices">随机一朵</button><button data-act="rollOpts" data-ico="SlidersHorizontal" aria-haspopup="dialog" aria-label="随机一朵的成型方式和花瓣层数" title="成型方式和花瓣层数"></button></div>
+  <button data-act="remix" data-ico="RefreshCcw" title="保留排布，随机更换一朵或多朵" aria-haspopup="dialog" hidden>随机换花</button>
   <button data-act="arrange" data-ico="LayoutGrid">面料排花</button>
   <button data-act="design" aria-label="底板设计" title="选择外形与纹样，手绘底板" data-ico="SwatchBook"><span>底板</span>设计</button>
   <button data-act="boardSize" aria-label="调整底板大小" title="调整底板大小"><span data-ico="Ruler"></span><span id="measure"></span><span data-ico="ChevronDown"></span></button>
@@ -18,6 +19,7 @@
  <nav>
   <button data-act="undo" aria-label="撤销" title="撤销 (⌘Z)" class="icon" data-ico="Undo2"></button>
   <button data-act="redo" aria-label="重做" title="重做 (⇧⌘Z)" class="icon" data-ico="Redo2"></button>
+  <button data-act="delete" data-ico="Trash2" title="选择删除范围，可全部删除" aria-label="删除" aria-haspopup="dialog"><span>删除</span></button>
   <i></i><button data-act="reset" data-ico="RotateCcw" title="重置选孔或作品" aria-label="重置"><span>重置</span></button>
   <button data-act="new" data-ico="FilePlus2" aria-label="新建作品"><span>新建</span></button>
   <button data-act="help" data-ico="CircleHelp" aria-label="使用说明"><span>使用说明</span></button>
@@ -85,5 +87,5 @@
 </main>
 <div id="toast" aria-live="polite"></div>
 <dialog id="modal"><div class="dialogHead"><h2 id="dialogTitle"></h2><button class="icon" data-act="close" aria-label="关闭" data-ico="X"></button></div><div id="dialogBody"></div></dialog>
-<script src="data.js?v=5145c53b6f"></script><script src="icons.js?v=6c569bf57b"></script><script src="art.js?v=735bb07cd3"></script><script src="mesh.js?v=02af487d67"></script><script src="space.js?v=606c34e55a"></script><script src="design.js?v=249246ec25"></script><script src="weights.js?v=db1568c523"></script><script src="sketch.js?v=038ed524e7"></script><script src="fabric.js?v=7e2487956b"></script><script src="stylist.js?v=c0605503af"></script><script src="bloom.js?v=d81529ef44"></script><script src="move.js?v=86bcf303e8"></script><script src="plate.js?v=072c516b80"></script><script src="remix.js?v=1a148d1581"></script><script src="holes.js?v=d593f7b953"></script><script src="units.js?v=a0966ece09"></script><script src="print.js?v=35f4c19caf"></script><script src="bedparts.js?v=e1317489ad"></script><script src="scale.js?v=c905fed7a9"></script><script src="bed.js?v=fbb58285f6"></script><script src="cuts.js?v=7faccb76f4"></script><script src="form.js?v=981f5e507f"></script><script src="wardrobe.js?v=e8e2e86ad6"></script><script src="wear.js?v=3e4bfec765"></script><script src="studio.js?v=450109abfd"></script><script src="app.js?v=d416dd8325"></script>
+<script src="data.js?v=5145c53b6f"></script><script src="icons.js?v=6c569bf57b"></script><script src="art.js?v=735bb07cd3"></script><script src="mesh.js?v=02af487d67"></script><script src="space.js?v=606c34e55a"></script><script src="design.js?v=249246ec25"></script><script src="weights.js?v=db1568c523"></script><script src="sketch.js?v=038ed524e7"></script><script src="fabric.js?v=6dfa5723ed"></script><script src="stylist.js?v=c0605503af"></script><script src="bloom.js?v=d81529ef44"></script><script src="move.js?v=86bcf303e8"></script><script src="plate.js?v=072c516b80"></script><script src="remix.js?v=7a02a58fc9"></script><script src="holes.js?v=d593f7b953"></script><script src="units.js?v=a0966ece09"></script><script src="print.js?v=35f4c19caf"></script><script src="bedparts.js?v=e1317489ad"></script><script src="scale.js?v=c905fed7a9"></script><script src="bed.js?v=fbb58285f6"></script><script src="cuts.js?v=7faccb76f4"></script><script src="form.js?v=981f5e507f"></script><script src="wardrobe.js?v=e8e2e86ad6"></script><script src="wear.js?v=3e4bfec765"></script><script src="studio.js?v=450109abfd"></script><script src="app.js?v=05814beb3f"></script>
 </body></html>

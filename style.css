@@ -1087,3 +1087,56 @@ dialog:has(#wear) .dialogHead{top:-21px}
  #wearStyles svg{height:22px}
  #outerFit{margin:0}
 }
+
+/* Keep single-flower generation reachable beside textile remix. */
+nav [data-act=delete]:hover:not(:disabled){color:#a94966;background:#fff0f4}
+@media(min-width:961px) and (max-width:1770px){
+ header{padding-inline:14px}
+ .quick{gap:5px}.quick button,nav button{padding-inline:7px}
+ nav [data-act=new] span,nav [data-act=help] span,nav i{display:none}
+}
+@media(min-width:961px) and (max-width:1490px){
+ .quick [data-act=remix] svg{display:none}
+ .quick button,nav button{padding-inline:5px}
+}
+@media(min-width:961px) and (max-width:1390px){
+ nav [data-act=export] span,nav [data-act=reset] span{display:none}
+}
+@media(min-width:961px) and (max-width:1260px){
+ .brand h1,.brand i,.quick [data-ico=Ruler]{display:none}
+}
+@media(min-width:961px) and (max-width:1090px){
+ .quick [data-act=arrange] svg,.quick [data-ico=ChevronDown],nav [data-act=print] span{display:none}
+ .quick button,nav button{padding-inline:4px}
+}
+@media(max-width:960px){
+ nav [data-act=delete]{width:auto;padding-inline:6px;gap:4px}
+ nav [data-act=delete] span{display:inline;font-size:.84rem}
+}
+@media(max-width:690px){
+ .quick [data-act=remix] svg,.quick [data-act=arrange] svg,.quick [data-ico=Ruler],.quick [data-ico=ChevronDown]{display:none}
+ .quick button{padding-inline:4px}
+}
+@media(max-width:490px){
+ nav [data-act=reset] span{display:none}
+ nav [data-act=reset]{width:30px;padding:0}
+}
+@media(max-width:420px){
+ header{padding-inline:7px}
+ nav button,nav button.icon{width:29px}
+ nav [data-act=delete]{padding-inline:4px}
+ .quick:has([data-act=remix]:not([hidden])){gap:3px}
+ .quick:has([data-act=remix]:not([hidden])) button{padding-inline:3px;font-size:.76rem}
+ .quick:has([data-act=remix]:not([hidden])) [data-act=boardSize]{font-size:.69rem}
+}
+@media(max-width:385px){
+ nav [data-act=delete] svg,.brand img{display:none}
+ nav button,nav button.icon{width:27px}
+}
+@media(max-width:490px){
+ .quick:has([data-act=remix]:not([hidden])) [data-act=design]{font-size:0;gap:0}
+ .quick:has([data-act=remix]:not([hidden])) [data-act=design]:after{content:"底板";font-size:.78rem}
+}
+@media(max-width:380px){
+ .quick:has([data-act=remix]:not([hidden])) #measure{white-space:normal;line-height:1.2;text-wrap:balance;min-width:60px}
+}

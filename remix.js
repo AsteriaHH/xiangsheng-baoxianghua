@@ -82,7 +82,7 @@ function remixAtCenters(units,opts){
 }
 function switchFlowers(){
  const units=textileUnits();
- if(!units.length){msg('当前面料没有可替换的花');return}
+ if(!units.length){rollFlower();return}
  const opts={scope:0,target:current()?.unitId||units[0].id,keep:true,kind:bloomPrefs.kind,levels:bloomPrefs.levels};
  if(!units.some(q=>q.id===opts.target))opts.target=units[0].id;
  const list=(key,choices)=>choices.map((t,i)=>'<button data-'+key+'="'+i+'">'+t+'</button>').join('');

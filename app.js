@@ -8,7 +8,12 @@ let doc=template(22), stack=[],future=[],selected=1, mode='view', tool=0, paint=
 try{const str=localStorage.getItem(key);if(str){let obj=JSON.parse(str);if(obj?.parts&&obj.size){doc=obj;saved=true}}}catch{}
 const find=id=>doc.parts.find(o=>o.id===id),current=()=>find(selected),isCenter=k=>k>=7;
 function pick(o){selected=o?.id??null;if(o){libraryUnit=unitOf(o);tool=o.k;flip=o.inv;paint=o.color;inkAlpha=o.alpha??doc.alpha??1}colorTarget='pieces'}
-pick(doc.parts[0]);if(doc.fabric||doc.design)base=true;
+function cleanLayout(){
+ // Older saves may still point at an arrangement after its last unit was removed.
+ if(doc.fabric&&!doc.parts.some(o=>o.unitId)){delete doc.fabric;delete doc.coords}
+ if(!doc.parts.length){doc.form=null;delete doc.random;delete doc.sourceForm;delete doc.shapeName}
+}
+cleanLayout();pick(doc.parts[0]);if(doc.fabric||doc.design)base=true;
 function msg(t){clearTimeout(toastTimer);$('#toast').textContent=t;toastTimer=setTimeout(()=>{$('#toast').textContent=''},2450)}
 function persist(){try{localStorage.setItem(key,JSON.stringify(doc))}catch{msg('当前浏览器无法自动保存，请导出效果图')}}
 function remember(){stack.push({doc:copy(doc),selected,base,mode,tilt,group});if(stack.length>75)stack.shift();future=[]}
@@ -28,6 +33,7 @@ function update(save=true){
  if(save)persist();el('boardColors').hidden=!base;el('boardColors').style.background=doc.board;
  const q=current(),edit=mode==='grid',heart=isCenter(tool);
  el('undo').disabled=!stack.length;el('redo').disabled=!future.length;
+ el('delete').disabled=!doc.parts.length;
  if(heart)libraryUnit=0;else if(!libraryUnit)libraryUnit=1;
  el('accents').disabled=!!moving;el('units').disabled=!doc.parts.length||!!moving;el('tidy').disabled=!doc.parts.some(o=>o.k<7)||!!moving;
  for(let a of ['view','grid','petals','accents','hearts','parts','color','tilt','base']){
@@ -94,7 +100,7 @@ function update(save=true){
   if(count>1)html+=btn('group',innerWidth<=350?'整组':'整组 ×'+count,'',group?'on':'')+btn('single','单片','',!group?'on':'')+'<i></i>';
   html+=btn('move','移位','Move')+btn('partSize','尺寸','','','缩放花瓣或花心');
   if(q.k<7)html+=btn('stack','加上片')+btn('order','上下组合')+btn('quickRadial','一键放射')+btn('radial','','ChevronDown','','放射设置');
-  html+=btn('delete','','Trash2','danger','删除所选')
+  html+=btn('deleteSelected','','Trash2','danger','选择删除范围')
  }
  $('#dock').classList.toggle('movedock',!!moving);
  const lastAction=$('#dock')?.contains(document.activeElement)?document.activeElement.dataset.act:null;
@@ -152,14 +158,56 @@ function repair(){
  }
  if(changed)msg('按新片长度就近调整了 '+changed+' 个落点，可撤销')
 }
-function drop(){
- let ids=new Set(affected().map(o=>o.id));
- for(let o of doc.parts)if(supports(o).some(([id])=>ids.has(id)))ids.add(o.id);
- if(ids.size>1&&!group||ids.size>affected().length){
-  ask('删除插片','同时移除依附在上面的叠片，共 '+ids.size+' 件。','确认删除',remove);return
+function removalIds(items){
+ const ids=new Set(items.map(o=>o.id));
+ // Parts are stored support-first. Include all upper layers on either end.
+ for(const o of doc.parts)if(supports(o).some(([id])=>ids.has(id)))ids.add(o.id);
+ return ids
+}
+function removeParts(ids){
+ if(!ids.size)return;
+ remember();cancel();
+ doc.parts=doc.parts.filter(o=>!ids.has(o.id));doc.form=null;cleanLayout();
+ pick(current()||doc.parts[0]);
+ if(!doc.parts.length){
+  mode='grid';activeTab='parts';sym=1;pivot=[0,0];group=true;tilt=false;base=true;resetView()
  }
- remove();
- function remove(){remember();doc.parts=doc.parts.filter(o=>!ids.has(o.id));pick(doc.parts[0]);if(!doc.parts.length)doc.form=null;update()}
+ update();msg(doc.parts.length?'已删除 '+ids.size+' 件，可撤销':'已全部删除，底板保留 · 可撤销')
+}
+function drop(){
+ const items=affected(),ids=removalIds(items);
+ if(ids.size>items.length)ask('删除插片','同时移除依附在上面的叠片，共 '+ids.size+' 件。','确认删除',()=>removeParts(ids));
+ else removeParts(ids)
+}
+function deleteMenu(){
+ if(!doc.parts.length)return;
+ const q=current(),choices=[];
+ function addChoice(key,label,icon,items,detail){
+  const ids=removalIds(items),extra=ids.size-items.length;
+  choices.push({key,label,icon,ids,detail:detail+(extra?'，连同上方 '+extra+' 件叠片':'')})
+ }
+ if(q){
+  addChoice('single','删除选中片','Trash2',[q],names[q.k]+' · 1 件');
+  const peers=doc.parts.filter(o=>o.group===q.group);
+  if(peers.length>1)addChoice('group','删除整组','Layers2',peers,'同组 '+peers.length+' 件');
+  if(doc.fabric&&q.unitId){
+   const unit=doc.parts.filter(o=>o.unitId===q.unitId);
+   if(unit.length<doc.parts.length)addChoice('flower','删除这一朵','Flower2',unit,'第 '+q.unitId+' 朵 · '+unit.length+' 件')
+  }
+ }
+ const hearts=doc.parts.filter(o=>isCenter(o.k)).length;
+ addChoice('all','全部删除','Grid3x3',doc.parts,(doc.parts.length-hearts)+' 片花瓣、'+hearts+' 枚花心，保留底板和孔位');
+ dialog('选择删除范围','<div class="resetList">'+choices.map(c=>'<button data-remove="'+c.key+'">'+ico(c.icon)+'<span><b>'+c.label+'</b><small>'+c.detail+'</small></span>'+tick+'</button>').join('')+'</div><p class="resetFoot">删除后可点顶部的撤销恢复。</p><div class="actions"><button class="outlined" data-act="close">取消</button><button id="doDelete" class="primary"></button></div>');
+ function select(choice){
+  for(const b of all('[data-remove]')){
+   const on=b.dataset.remove===choice.key;
+   b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))
+  }
+  $('#doDelete').textContent='确认删除 '+choice.ids.size+' 件';
+  $('#doDelete').onclick=()=>{modal.close();removeParts(choice.ids)}
+ }
+ all('[data-remove]').forEach((b,i)=>b.onclick=()=>select(choices[i]));
+ select(group&&choices.find(c=>c.key==='group')||choices[0])
 }
 function loadForm(i,palette){
  remember();let prev=doc;doc=template(i,palette);doc.board=prev.board;doc.design=prev.design;doc.size=prev.size;doc.rows=nRows(prev);
@@ -336,7 +384,7 @@ function boardColors(){
  all('[data-board]').forEach(b=>b.onclick=()=>apply(b.dataset.board));$('#boardInput').onchange=e=>apply(e.target.value)
 }
 function showHelp(){
- dialog('使用说明','<h3>随机花形与面料</h3><p>点「随机一朵」试搭花瓣和花心。旁边的调节按钮可选成型方式和花瓣层数。直接扣在板上算第一层，扣在第一层花瓣上算第二层，花心单独计算。确认后再次随机会沿用条件。「面料排花」可选行列、错行、环形或散点，自定数量与间距。排好后点「随机换花」，可换一朵、每朵随机或全部同款。换花时保留原来的花心位置。排好后可继续编辑每一片，点「返回单花」取回原花。顶部尺寸按钮可设置宽高。「底板设计」可选面料激光开孔或 3D 打印单色 TPU。导出时可下载 1∶1 的面料孔位 SVG。选「设计孔形」可拖动单孔轮廓，选「绘制孔位」可点按或拖动开孔、封孔。豆沙粉短横表示已占孔。改过孔形需先试扣。</p><h3>花形拆分与规整</h3><p>花心、主瓣单元和辅饰单元可分开查看和换色。主瓣与辅饰共用片型，在「花形拆分」能互换归类。「规整」按同款和层次调整朝向与跨度，先看预览再应用。</p><h3>从一朵花开始</h3><p>选一款花形，点花瓣或花心，再从插片库换样式。选「单片」只改一片，选「整组」可同时修改同组的花瓣。换短片时会提示就近调整的落点。</p><h3>自由选孔</h3><p>新建空板，或切到「自由选孔」继续添加。选好插片和颜色，依次点两端的孔。雾蓝圆点是可用的底板孔，金色加号是可用的花瓣孔。灰色表示当前不可选，豆沙粉短横线表示已占孔，紫色标出起孔。点粉色已占孔可以直接改孔。花瓣保留另一端，花心按原间距一起移动。孔位密集时，手机上先点一下放大，再点孔选择。顶部「重置」可重新选孔、清空插片或恢复初始示例。显示底板时可点占孔统计查看，标记不会出现在导出图中。单片模式可选任意空孔起步。效果预览中选一片花瓣，点「一键放射」自动补圈，箭头打开设置。自由选孔中点「单片 / 放射」自选瓣数，中心可选板中心、自选中心或花心为中心。多枚花心时，点预览中的一枚来切换，检查整圈后确认。放花心时，点中心即可占用左右两孔。安装时先将一侧导头穿入，再对准另一侧按入。</p><h3>叠插和配色</h3><p>画布下方的缩略图从左到右显示上层到下层，可拖动排序。点缩略图选中被挡住的单片，点「压到上面」或「移到下面」调整显示顺序。相扣的两层会同时互换扣合位置。「对调」会把实际叠插的两片在各自位置上互换，孔距不够时就近找孔。点「花瓣孔」显示孔位，或选中花瓣点「加上片」。在自由选孔里点「只选花瓣孔」可隐藏底板孔。金色加号标出每片前后的两个圆角长孔。两端都能选花瓣孔或底板孔，按高度和片长判断能否够到。新花瓣上还能接着叠插。「上下组合」可互换上下片。回到「效果预览」可单独调色，也可整花换色。在「色彩搭配」里输入风格，如「低饱和莫兰迪，不要粉色」，按回车或点「推荐」，比较三种效果后再应用。推荐在本机按关键词匹配，会保留每片的不透明度。点画布下方的花瓣数量可查每片孔位，也可改孔。</p><h3>查看与保存</h3><p>选中花瓣或花心后，点「尺寸」调整单片或整组。点「打印板」比较组装、底板和插片在拓竹 X2D 上的大小。想单打一枚花心，在花心库点「单独打印花心」，从打印范围选款，下载 STL。要打印画布上的所有花心，在「3D 打印」的「花瓣与花心」中选「只打花心」。自绘花心和缩放件用 STL，按原比例导入切片软件试扣。在平面预览选「整组」再拖动，可平移整组。「移位」和孔位清单中的「改孔」均可切换单片或整组。整组改孔时，按紫色参考片选起孔和末端，各片会按朝向同步调整。选「沿用起孔」只改末端。平移会带上连接的上片，移动上片时则保留原有叠插孔。确认后可撤销。3D 视图里拖动可旋转，滚轮或双指可缩放。作品自动保存在当前浏览器，可导出高清 PNG。手绘稿可从插片库底部导入，原图留在本机。3D 预览模拟拱度与压叠，未绘制背面扣翼。选孔校验跨度与占位，实际扣合与碰撞请以试打为准。</p>')
+ dialog('使用说明','<h3>随机花形与面料</h3><p>点「随机一朵」直接生成单花，空板也可以用。已有排花时会切回单花，点撤销可恢复排布。旁边的调节按钮可选成型方式和花瓣层数。直接扣在板上算第一层，扣在第一层花瓣上算第二层，花心单独计算。确认后再次随机会沿用条件。「面料排花」可选行列、错行、环形或散点，自定数量与间距。排好后点「随机换花」，可换一朵、每朵随机或全部同款。换花时保留原来的花心位置。排好后可继续编辑每一片，点「返回单花」取回原花。顶部尺寸按钮可设置宽高。「底板设计」可选面料激光开孔或 3D 打印单色 TPU。导出时可下载 1∶1 的面料孔位 SVG。选「设计孔形」可拖动单孔轮廓，选「绘制孔位」可点按或拖动开孔、封孔。豆沙粉短横表示已占孔。改过孔形需先试扣。</p><h3>花形拆分与规整</h3><p>花心、主瓣单元和辅饰单元可分开查看和换色。主瓣与辅饰共用片型，在「花形拆分」能互换归类。「规整」按同款和层次调整朝向与跨度，先看预览再应用。</p><h3>从一朵花开始</h3><p>选一款花形，点花瓣或花心，再从插片库换样式。选「单片」只改一片，选「整组」可同时修改同组的花瓣。换短片时会提示就近调整的落点。</p><h3>自由选孔</h3><p>新建空板，或切到「自由选孔」继续添加。选好插片和颜色，依次点两端的孔。雾蓝圆点是可用的底板孔，金色加号是可用的花瓣孔。灰色表示当前不可选，豆沙粉短横线表示已占孔，紫色标出起孔。点粉色已占孔可以直接改孔。花瓣保留另一端，花心按原间距一起移动。孔位密集时，手机上先点一下放大，再点孔选择。顶部「删除」可选单片、整组、排花中的一朵或全部。全部删除会保留底板和孔位，点撤销可恢复。顶部「重置」可重新选孔或恢复初始示例。显示底板时可点占孔统计查看，标记不会出现在导出图中。单片模式可选任意空孔起步。效果预览中选一片花瓣，点「一键放射」自动补圈，箭头打开设置。自由选孔中点「单片 / 放射」自选瓣数，中心可选板中心、自选中心或花心为中心。多枚花心时，点预览中的一枚来切换，检查整圈后确认。放花心时，点中心即可占用左右两孔。安装时先将一侧导头穿入，再对准另一侧按入。</p><h3>叠插和配色</h3><p>画布下方的缩略图从左到右显示上层到下层，可拖动排序。点缩略图选中被挡住的单片，点「压到上面」或「移到下面」调整显示顺序。相扣的两层会同时互换扣合位置。「对调」会把实际叠插的两片在各自位置上互换，孔距不够时就近找孔。点「花瓣孔」显示孔位，或选中花瓣点「加上片」。在自由选孔里点「只选花瓣孔」可隐藏底板孔。金色加号标出每片前后的两个圆角长孔。两端都能选花瓣孔或底板孔，按高度和片长判断能否够到。新花瓣上还能接着叠插。「上下组合」可互换上下片。回到「效果预览」可单独调色，也可整花换色。在「色彩搭配」里输入风格，如「低饱和莫兰迪，不要粉色」，按回车或点「推荐」，比较三种效果后再应用。推荐在本机按关键词匹配，会保留每片的不透明度。点画布下方的花瓣数量可查每片孔位，也可改孔。</p><h3>查看与保存</h3><p>选中花瓣或花心后，点「尺寸」调整单片或整组。点「打印板」比较组装、底板和插片在拓竹 X2D 上的大小。想单打一枚花心，在花心库点「单独打印花心」，从打印范围选款，下载 STL。要打印画布上的所有花心，在「3D 打印」的「花瓣与花心」中选「只打花心」。自绘花心和缩放件用 STL，按原比例导入切片软件试扣。在平面预览选「整组」再拖动，可平移整组。「移位」和孔位清单中的「改孔」均可切换单片或整组。整组改孔时，按紫色参考片选起孔和末端，各片会按朝向同步调整。选「沿用起孔」只改末端。平移会带上连接的上片，移动上片时则保留原有叠插孔。确认后可撤销。3D 视图里拖动可旋转，滚轮或双指可缩放。作品自动保存在当前浏览器，可导出高清 PNG。手绘稿可从插片库底部导入，原图留在本机。3D 预览模拟拱度与压叠，未绘制背面扣翼。选孔校验跨度与占位，实际扣合与碰撞请以试打为准。</p>')
 }
 function exportArt(){
  if(!doc.parts.length&&!base&&mode!=='grid'){msg('先添加插片再导出');return}
@@ -400,9 +448,10 @@ function runAction(a){
   case 'design':plateMenu();return;
   case 'boardSize':boardSizes();return;
   case 'arrange':tilePattern();return;
-  case 'roll':doc.fabric?switchFlowers():rollFlower();return;
+  case 'roll':rollFlower();return;
+  case 'remix':switchFlowers();return;
   case 'marks':showMarks=!showMarks;break;
-  case 'rollOpts':doc.fabric?switchFlowers():bloomSettings();return;
+  case 'rollOpts':bloomSettings();return;
   case 'solo':isolateFlower();return;
   case 'help':showHelp();return;
   case 'close':modal.close();return;
@@ -425,7 +474,7 @@ function runAction(a){
   case 'slot':togglePortFilter('petal');return;
   case 'cancel':if(slotMode&&!moving){anchor=null;selectBase=null;hover=null;portFilter='both';break}if(radialSeed){go('view');return}cancel();resetView();break;
   case 'group':case 'single':group=a==='group';flash();break;
-  case 'delete':drop();return;
+  case 'delete':case 'deleteSelected':deleteMenu();return;
   case 'sym':openRepeat(!!radialSeed);return;
   case 'size':boardSizes();return;
   case 'base':base=!base;resetView();break;

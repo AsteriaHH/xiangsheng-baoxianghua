@@ -400,10 +400,9 @@ function syncFabric(){
  const f=doc.fabric;
  $('#measure').textContent=measure(doc);el('design').classList.toggle('on',!!doc.design);el('design').title=silhouettes[doc.design?.cut||0]+' · '+(doc.design?.tpu?'TPU 单色':brocades[doc.design?.print||0])+' · '+availableCount(doc)+' 个扣孔';
  el('arrange').classList.toggle('on',!!f);
- $('#rollName').textContent=f?'随机换花':'随机一朵';
- el('rollOpts').setAttribute('aria-label',f?'面料换花的成型方式和花瓣层数':'随机一朵的成型方式和花瓣层数');
- if(f){el('roll').title='保留排布，随机更换花形';el('rollOpts').title='换花范围、成型方式和花瓣层数'}
- else syncBloomControls();
+ el('remix').hidden=!f;
+ syncBloomControls();
+ if(f)el('roll').title+=' · 切回单花，可撤销恢复排布';
  el('solo').hidden=!f;
  $('#credit').title='作者：hhasteria';
  $('#title').textContent=f?layouts[f.options.kind]+' · '+new Set(doc.parts.map(o=>o.unitId).filter(Boolean)).size+' 朵':doc.random&&doc.parts.some(p=>p.k<7)?rollTitle(doc):doc.form==null?'自由创作':forms[doc.form].id;
