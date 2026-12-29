@@ -128,7 +128,8 @@ function formViewer(form,pic,poses,dress){
  function marks(canvas){overlay=canvas?pixels(canvas):null;previous=''}
  function draw(ctx,view,cfg,sw,sh){
   const {w:tw,h:th,buf:tex,pieces}=data;
-  const step=dressStep(cfg.yaw),key=[step,view.x,view.y,view.width,cfg.x,cfg.y,cfg.rotation,sw,sh,cfg.repeat].join();
+  const style=cfg.garment,baseOnly=cfg.baseOnly;
+  const step=dressStep(cfg.yaw),key=[step,view.x,view.y,view.width,cfg.x,cfg.y,cfg.rotation,sw,sh,cfg.repeat,style,baseOnly].join();
   if(previous===key)return;
   const zoom=ctx.canvas.width/view.width;
   // Render the visible area only, at higher sampling for tiny perforations.
@@ -173,26 +174,40 @@ function formViewer(form,pic,poses,dress){
     if(color[b]-color[b+2]>6){skin[j]=1;continue}
     const s=(x0+(x+.5)/scale-cx)/radius;
     if(v>1082-16*Math.min(1,s**4)||v<294&&front&&!front[b+3]){skin[j]=1;continue}
-    if(Math.abs(s)>=1||front&&!front[b+3])continue;
-    const a=wrap(Math.asin(s)-shift),co=Math.sqrt(1-s*s);
+    const outside=Math.abs(s)>=1||front&&!front[b+3];
+    if(outside&&!style)continue;
+    const a=wrap(Math.asin(clamp(s,-1,1))-shift),co=Math.sqrt(Math.max(0,1-s*s));
+    const back=Math.abs(a)>pi/2,local=back?a-Math.sign(a)*pi:a;
+    const edge=style?styleEdge(style,local,v,back):0;
+    // Keep raised inserts visible at the silhouette, but don't leave
+    // fragments hanging in mid-air below short or asymmetric hems.
+    if(outside){if(edge<0)skin[j]=1;continue}
     depth[j]=radius*co;
-    let u=a*R;
-    if(Math.abs(a)>pi/2){if(!loop)continue;u-=Math.sign(a)*pi*R}
+    const u=local*R;
+    const brightness=clamp(color[b+1]/217,.67,1.1);
+    let folds=1;
+    if(style){
+     folds=dressFinish(color,b,style,local,v,back,edge,co);
+     if(edge<0){skin[j]=1;if(!overlay)continue}
+    }
+    if(baseOnly||back&&!loop)continue;
     if(overlay){
      const tx=Math.floor((u+300)*overlay.w/600),ty=Math.floor((v-205)*overlay.h/900);
      const idx=4*(ty*overlay.w+tx);
      if(overlay.buf[idx+3])maskInk[j]=idx
     }
+    if(skin[j])continue;
     const dx=u-ox,dy=v-oy;
     let tx=.5+(C*dx+S*dy)/sw,ty=.5+(C*dy-S*dx)/sh;
     if(loop){tx-=Math.floor(tx);ty-=Math.floor(ty)}
     if(tx<0||tx>=1||ty<0||ty>=1)continue;
     const k=4*(Math.floor(ty*th)*tw+Math.floor(tx*tw)),a0=tex[k+3]/255;
     if(!a0)continue;
-    const lum=(.68+.36*co-.076*s)*clamp(color[b+1]/217,.67,1.1);
+    const lum=(.68+.36*co-.076*s)*brightness*folds;
     for(let j0=0;j0<3;j0++)color[b+j0]=color[b+j0]*(1-a0)+tex[k+j0]*lum*a0
    }
   }
+  if(baseOnly){g.putImageData(frame,left,start);return finish()}
   // Cache transformed vertices per instance. A depth test handles overhang,
   // self-occlusion, and which of two interlocked petals passes over the other.
   let buf,rgb,alpha,id=0;

@@ -1,6 +1,6 @@
 'use strict';
 // Use the same cross-sections, vertex displacement and UV origin as the dress renderer.
-function garmentFront(form){
+function garmentFront(form,garment=0){
  const dist3=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
  const rows=[];
  for(let y=245;y<=1082;y++){
@@ -12,7 +12,7 @@ function garmentFront(form){
    points.push(p);if(u)arc[u]=arc[u-1]+dist3(p,points[u-1])
   }
   const princess=y<375?47+62*Math.pow((375-y)/60,2):y<510?47-(y-375)*.068:38+(y-510)*.069;
-  rows[y]={limit,arc,points,princess}
+  rows[y]={limit,arc,points,princess,radius}
  }
  function section(u,y){
   const row=rows[Math.round(y)];
@@ -22,9 +22,14 @@ function garmentFront(form){
  }
  function issue(u,v,n,style){
   const y=Math.round(v),a=Math.abs(u),row=rows[y];
+  if(garment===3&&v<467+n)return '裙腰';
+  if(garment===1&&v>536-n)return '马甲下摆';
   const top=245+27*Math.cos(Math.min(Math.PI/2,a/46.5))**3;
   if(v<top+n)return a<72?'领口':'肩线';
   if(v>1082-n)return '下摆';
+  if(garment&&row&&styleEdge(garment,u/row.radius,v,false)<n){
+   return v<(garment===1?440:600)?'领口或肩带':'衣片下摆'
+  }
   if(!row||a>row.limit||row.arc[Math.floor(row.limit)]-row.arc[Math.round(a)]<n)return y<395?'袖窿':'侧缝';
   if(style===1&&Math.abs(v-509)<=Math.max(.5,n))return '腰节缝';
   if(style===2&&y>=313&&row.princess<=row.limit&&Math.abs(row.arc[Math.round(a)]-row.arc[Math.round(row.princess)])<=n)return '公主线';
@@ -34,7 +39,7 @@ function garmentFront(form){
   c.save();c.lineWidth=1.5;c.strokeStyle='#74509c';c.setLineDash([5,4]);
   c.beginPath();
   for(const sign of [-1,1]){
-   if(!guidesOnly){
+   if(!guidesOnly&&!garment){
    c.moveTo(0,272);
    for(let u=1;u<74;u++)c.lineTo(sign*u,245+27*Math.cos(u/46.5)**3);
    for(let y=245;y<=1082;y+=2)c.lineTo(sign*rows[y].limit,y);
@@ -43,6 +48,28 @@ function garmentFront(form){
    if(style===2){
     c.moveTo(sign*rows[313].limit,313);
     for(let y=313;y<=1082;y+=2)c.lineTo(sign*Math.min(rows[y].limit,rows[y].princess),y)
+   }
+  }
+  if(garment&&!guidesOnly){
+   // Trace both hems along meridians, including the two separate straps.
+   for(const direction of [-1,1]){
+    let start=true;
+    for(let i=-180;i<=180;i++){
+     const angle=i*Math.PI/360;
+     let y=direction<0?1082:245;
+     while(rows[y]&&(styleEdge(garment,angle,y,false)<0||y<245+27*Math.cos(angle)**3))y+=direction;
+     if(!rows[y]){start=true;continue}
+     const u=clamp(angle*rows[y].radius,-rows[y].limit,rows[y].limit);
+     if(start)c.moveTo(u,y);else c.lineTo(u,y);start=false
+    }
+   }
+   for(const sign of [-1,1]){
+    let start=true;
+    for(let y=245;y<=1082;y+=2){
+     const u=sign*rows[y].limit;
+     if(styleEdge(garment,u/rows[y].radius,y,false)<0){start=true;continue}
+     if(start)c.moveTo(u,y);else c.lineTo(u,y);start=false
+    }
    }
   }
   if(style===1){c.moveTo(-rows[509].limit,509);c.lineTo(rows[509].limit,509)}
@@ -62,8 +89,8 @@ function garmentFront(form){
 }
 
 
-function panelAdvisor(d,dress,form){
- const surf=garmentFront(form),suggest=flowerAdvisor(d,surf);
+function panelAdvisor(d,dress,form,garment=0){
+ const surf=garmentFront(form,garment),suggest=flowerAdvisor(d,surf);
  const {l,r,t,b}=boardBounds(d),anchors=new Set(plateAnchors(d.parts).map(p=>p.join()));
  const cells=[],pitch=PITCH*wearRatio;
  for(let x=l;x<=r;x++)for(let y=b;y<=t;y++)if(plateCell(d,x,y)){
@@ -107,7 +134,10 @@ function panelAdvisor(d,dress,form){
   }
   c.save();
   if(three)surf.lines(c,style);
-  else{if(style){c.save();c.clip(dress);c.translate(cfg.x-center,0);surf.lines(c,style,true);c.restore()}c.strokeStyle='#805396';c.lineWidth=1.9;c.setLineDash([6,5]);c.stroke(dress);c.setLineDash([])}
+  else{
+   if(style||garment){c.save();c.clip(dress);c.translate(cfg.x-center,0);surf.lines(c,style,!garment);c.restore()}
+   if(!garment){c.strokeStyle='#805396';c.lineWidth=1.9;c.setLineDash([6,5]);c.stroke(dress);c.setLineDash([])}
+  }
   c.translate(three?center:cfg.x,cfg.y);c.rotate(rad);c.scale(pitch,pitch);
   c.fillStyle='rgba(217,86,113,.48)';c.beginPath();
   for(const {u,v} of bad)c.rect(u-.5,v-.5,1,1);
@@ -126,7 +156,11 @@ function panelAdvisor(d,dress,form){
   $('#cutCurve').textContent=surf.measure(spans);
   const upper=cfg.y-(Math.abs(cs)*nRows(d)+Math.abs(sn)*d.size)/2,lower=cfg.y*2-upper;
   const sewing=edges.has('公主线')||edges.has('腰节缝')?'沿分割线分片，扣孔避开缝份。':upper<425&&lower>328?'胸部起伏大，避开胸省尖，先试窄片。':upper<535&&lower>480?'腰部收省，留出弯腰活动量。':upper<695&&lower>585?'臀围处先核对坐姿松量。':upper>=695?'裙摆有放量，分片后对齐相邻花位。':'肩部和袖窿需留出抬臂空间。';
-  $('#cutAdvice').textContent=sewing+(mountType(d)?'按布纹方向对花，缝合线内避开孔位。':'先用小块试弯，避免整板跨缝。');
+  const detail=garment===3?'避开腰头和褶底，先核对褶面展开宽度。':
+   garment===1&&edges.has('马甲下摆')?'把花位上移，避开马甲下摆和门襟。':
+   garment===4&&edges.has('衣片下摆')?'顺斜摆分段排花，留出折边宽度。':
+   garment===2&&edges.has('领口或肩带')?'先核对肩带净宽，较大的花移到领口下方。':sewing;
+  $('#cutAdvice').textContent=detail+(mountType(d)?'按布纹方向对花，缝合线内避开孔位。':'先用小块试弯，避免整板跨缝。');
   $('#cutApply').disabled=!count||!ok||!!risks.length;
   return {tpu:!mountType(d),trim:{...(d.design?.cut===4?d.design.trim:{}),...trim},basis:d.design?.cut===4?d.design.basis:d.design?.cut||0}
  }
