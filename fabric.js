@@ -60,7 +60,7 @@ function boardSizes(fresh=false){
  '<div class="sizes">'+choices.map(([w,h,name])=>'<button data-rect="'+w+','+h+'"><b>'+name+' · '+w+' × '+h+'</b><span>'+mm(w)+' × '+mm(h)+' mm</span></button>').join('')+'</div>'+
  '<div class="sizeFields"><b>自定义</b><span>孔数</span><span>外沿尺寸 / mm</span>'+
  ['宽度','高度'].map((label,i)=>'<label for="holes'+i+'">'+label+'</label><input type="number" inputmode="numeric" aria-label="'+label+'孔数" id="holes'+i+'" step="1" min="9" max="75"><input type="number" id="mm'+i+'" aria-label="'+label+'毫米" inputmode="decimal" step=".01" min="59.06" max="'+mm(75)+'">').join('')+'</div>'+
- '<p class="fineprint">孔距 '+PITCH.toFixed(3)+' mm，板厚 0.50 mm。宽高各支持 9–75 孔，输入毫米会匹配最近的整孔尺寸。</p>'+
+ '<p class="fineprint">孔距 '+PITCH.toFixed(3)+' mm，板厚 '+layerSummary(doc)+'。宽高各支持 9–75 孔，输入毫米会匹配最近的整孔尺寸。</p>'+
  '<div id="sizeWarning"></div><div class="actions"><button data-act="close" class="outlined">取消</button><button class="primary" id="changeBoard"></button></div>');
  let ns=[doc.size,nRows(doc)],result=null;
  const out=$('#changeBoard');

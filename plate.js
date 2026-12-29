@@ -52,11 +52,16 @@ function expandForArt(d){
  return true
 }
 function plateTint(d,x,y){
- const design=d.design;if(!design||design.tpu)return false;
+ const design=d.design?.tpu?d.design.layers:d.design;if(!design)return false;
  const mark=design.marks?.[x+','+y];if(mark!=null)return !!mark;
  const {print,scale:s}=design;if(!print)return false;
  const pos=(n,width)=>Math.abs(((n+(width%2?0:.5)+s*80+s/2)%s)-s/2);
  const a=pos(x,d.size),b=pos(-y,nRows(d)),u=a*2/s,v=b*2/s;
+ if(print===5){
+  const r=Math.hypot(u,v),theta=Math.atan2(v,u);
+  const lobes=Math.cos(8*theta),petal=Math.cos(4*theta);
+  return r<.135||r>.22&&r<.40+.075*petal||r>.55+.035*petal&&r<.84+.14*lobes&&lobes>-.75
+ }
  if(print===1){
   const rad=Math.hypot(u,v),t=Math.atan2(v,u);
   return rad<.18||rad>.30&&rad<.76+.21*Math.cos(8*t)&&Math.abs(Math.cos(4*t))>.4||rad>1.19
@@ -75,11 +80,11 @@ function plateTint(d,x,y){
  return Math.abs(1-u-v)<.19||u+v<.32||u+v>1.68
 }
 function embellish(c,d,path){
- if(!d.design||d.design.tpu||!d.design.print&&!Object.keys(d.design.marks||{}).length)return;
+ if(d.design?.tpu?!hasRelief(d.design.layers):!d.design?.print&&!Object.keys(d.design?.marks||{}).length)return;
  const {l,r,b,t}=boardBounds(d),accents=new Path2D();
  for(let y=b;y<=t;y++)for(let x=l;x<=r;x++)if(plateTint(d,x,y))
    accents.rect(x-(x===l?.57:.5),-y-(y===t?.57:.5),x===l||x===r?1.07:1,y===t||y===b?1.07:1);
- c.save();c.clip(path,'evenodd');c.fillStyle=d.design.ink;c.fill(accents);c.restore()
+ c.save();c.clip(path,'evenodd');c.fillStyle=reliefInk(d);c.fill(accents);c.restore()
 }
 // One contour shared by the flat board, the drawing pad and the cut walls in 3D.
 const portNames=['收紧','圆孔','菱花','八瓣','手绘'];
@@ -114,20 +119,22 @@ function portRadii(a){
   return .375
  })
 }
-function plateMenu(advice=null){
+function plateMenu(advice=null,openLayers=false){
  const d={...doc,design:copy(doc.design||plainPlate())},a=d.design;
  if(advice)Object.assign(a,advice,{cut:4});
- a.closed??={};a.profile??=0;a.gauge??=3.8;a.tpu=advice?.tpu??!mountType(doc);
+ a.closed??={};a.profile??=0;a.gauge??=3.8;a.tpu=openLayers||(advice?.tpu??!mountType(doc));a.layers??=plainLayers();
  const opts=(list,key)=>list.map((s,i)=>'<button data-'+key+'="'+i+'">'+s+'</button>').join('');
  dialog('底板设计','<div class="arrange plate"><div class="sample"><canvas id="cloth" width="980" height="980" aria-label="底板与孔位预览"></canvas>'+
  '<div id="mapZoom" hidden><button id="mapMinus" aria-label="缩小底板">'+ico('Minus')+'</button><button id="mapFit">100%</button><button id="mapPlus" aria-label="放大底板">'+ico('Plus')+'</button></div><p id="plateInfo"></p></div>'+
- '<div class="plateOpts"><div class="molds plateTabs">'+opts(['外形与颜色','设计孔形','绘制孔位'],'platepage')+'</div>'+
+ '<div class="plateOpts"><div class="molds plateTabs">'+opts(['外形与颜色','设计孔形','绘制孔位','暗花层数'],'platepage')+'</div>'+
  '<section id="plateStyle"><h3>底板材质</h3><div class="molds platePair">'+opts(['面料激光开孔','3D 打印 TPU'],'material')+'</div>'+
  '<h3>底板外形</h3><div class="molds depth">'+opts(silhouettes.slice(0,a.trim?5:4),'cut')+'</div>'+
+ '<button id="toLayers" class="outlined"></button>'+
  '<div id="inkPattern"><h3>底板纹样</h3><div class="molds weaving">'+opts(brocades,'print')+'</div></div>'+
  '<div class="weaveColors"><label>底色<input type="color" id="ground"></label><label id="otherInk">纹样色<input type="color" id="accentInk"></label><button id="inkSwap" class="text">'+ico('RefreshCcw')+'对调</button><small id="tpuHint">仅底板用单色，插片可自由配色</small></div>'+
  '<div class="repeatSize"><label for="repeatScale">纹样大小</label><input type="range" id="repeatScale" min="7" max="29" step="2"><output id="pitchInk"></output></div>'+
  '<div class="weaveTools"><label><input type="checkbox" id="seeFlowers" checked>显示插片</label><label id="drawInk"><input type="checkbox" id="weaveDraw">手绘纹样</label><button id="clearInk" class="text">清除手绘</button></div></section>'+
+ reliefMarkup()+
  '<section id="portPanel" hidden><h3>整板孔形</h3><div class="molds portTypes">'+opts(portNames,'profile')+'</div>'+
  '<div id="gauges" class="molds plateTabs">'+opts(portGauges.map(v=>v+" mm"),"gauge")+'</div>'+
  '<div class="portAdjust"><canvas id="portPad" width="440" height="440" aria-label="拖动绘制单孔轮廓"></canvas><div><b id="portTitle"></b><output id="portMM"></output>'+
@@ -138,9 +145,11 @@ function plateMenu(advice=null){
  '<p class="portTip"><i></i>豆沙粉为已占孔，绘制时自动保留。点「移动」拖动放大后的底板。</p></section>'+
  '<p id="cutNote" role="status"></p><div class="actions"><button class="outlined" data-act="close">取消</button><button class="primary" id="plateApply">使用底板</button></div></div></div>',true);
  const canvas=$('#cloth'),ctx=canvas.getContext('2d'),show=$('#seeFlowers'),hand=$('#weaveDraw'),pad=$('#portPad');
- let lastView,brush=null,last=null,tab=0,which=0,mirror=0,factor=1,offset=[0,0],drag=null,padLast=null,locked=false;
+ let lastView,brush=null,last=null,tab=openLayers?3:0,which=0,mirror=0,factor=1,offset=[0,0],drag=null,padLast=null,locked=false;
  const anchors=plateAnchors(d.parts),busy=new Set(anchors.map(p=>p.join())),bb=boardBounds(d),mapSteps=[],padSteps=[];
  const setOn=(key,n)=>all('[data-'+key+']').forEach(b=>{const on=+b.dataset[key]===n;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
+ const layers=layerEditor(d,refresh);
+ $('#toLayers').onclick=()=>{tab=3;refresh()};
  function paintPad(){
   const c=pad.getContext('2d'),shape=portShape(a),path=poly(new Path2D(),shape);
   c.setTransform(400,0,0,400,220,220);c.fillStyle='#efebf6';c.fillRect(-.55,-.55,1.1,1.1);
@@ -153,7 +162,11 @@ function plateMenu(advice=null){
   $('#portTitle').textContent=portNames[a.profile]+' · 宽 × 高';$('#portMM').textContent=span(0)+' × '+span(1)+' mm';$('#portBack').disabled=!padSteps.length
  }
  function refresh(){
-  const missing=anchors.filter(p=>!fitsPanel(d,p)),count=availableCount(d),map=tab===2,ink=!tab&&!a.tpu&&hand.checked;
+  const missing=anchors.filter(p=>!fitsPanel(d,p)),count=availableCount(d),map=tab===2,dark=tab===3,ink=dark?layers.draw.checked:!tab&&!a.tpu&&hand.checked;
+  $('[data-platepage="3"]').hidden=$('#toLayers').hidden=!a.tpu;
+  $('#toLayers').textContent='暗花层数 · '+layerSummary(d)+'　调整 ›';
+  $('#reliefPanel').hidden=!dark;
+  if(dark)layers.sync();
   for(const [key,n] of Object.entries({print:a.print,cut:a.cut,material:+a.tpu,profile:a.profile,platepage:tab,holebrush:which,mirrors:mirror}))setOn(key,n);
   setOn('gauge',portGauges.indexOf(a.gauge));$('#gauges').hidden=!!a.profile;
   $('#plateStyle').hidden=tab!==0;$('#portPanel').hidden=tab!==1;$('#portMap').hidden=$('#mapZoom').hidden=!map;
@@ -161,16 +174,16 @@ function plateMenu(advice=null){
   $('#tpuHint').hidden=!a.tpu;$('#tpuHint').textContent=mountNote(d,0);
   $('#ground').value=d.board;$('#accentInk').value=a.ink;$('#repeatScale').value=a.scale;
   $('#repeatScale').disabled=!a.print;$('#pitchInk').textContent=a.print?(a.scale*PITCH).toFixed(1)+' mm':'—';
-  $('#plateInfo').textContent=(a.tpu?'TPU · ':'')+measure(d)+' · '+count+' 孔';
+  $('#plateInfo').textContent=measure(d)+' · '+count+' 孔'+(a.tpu?' · '+layerSummary(d):'');
   $('#plateApply').disabled=!!missing.length||!count;
   if(advice)$('#plateApply').textContent=a.cut===4?'应用修边，可撤销':'应用底板';
   $('#cutNote').classList.toggle('warn',!!missing.length||!count||locked);
   $('#clearInk').disabled=!Object.keys(a.marks).length;
   $('#backMap').disabled=!mapSteps.length;$('#allMap').disabled=!customLayout(d);
   $('#mapFit').textContent=Math.round(100*factor)+'%';$('#mapMinus').disabled=factor<=1;$('#mapPlus').disabled=factor>=12;
-  $('#cutNote').textContent=missing.length?'红圈处有 '+missing.length+' 个扣孔超出外形，请换外形或先移位。':!count?'请先开孔，再使用底板。':locked?'已占孔不能封闭，请先移走插片。':map?('空闲 '+(count-busy.size)+' 孔 · 已占 '+busy.size+' 孔'+(factor===1&&bb.w>18?' · 可放大后绘制':'')):tab===1?'孔距 '+PITCH.toFixed(2)+' mm · 板厚 0.50 mm':ink?'点按或拖动上色，再点一次擦除。':a.tpu?'可在「设计孔形」调整轮廓，在「绘制孔位」排出花纹。':'沿整孔裁边，保留的孔都能选。';
+  $('#cutNote').textContent=missing.length?'红圈处有 '+missing.length+' 个扣孔超出外形，请换外形或先移位。':!count?'请先开孔，再使用底板。':locked?'已占孔不能封闭，请先移走插片。':map?('空闲 '+(count-busy.size)+' 孔 · 已占 '+busy.size+' 孔'+(factor===1&&bb.w>18?' · 可放大后绘制':'')):dark?(ink?'在预览上拖动切换底面和花纹，孔位不变。':'层数含首层，同色 TPU 越厚预览越深。实物深浅随耗材变化，改厚后请试扣。'):tab===1?'孔距 '+PITCH.toFixed(2)+' mm'+(a.tpu?' · 板厚 '+layerSummary(d):''):ink?'点按或拖动上色，再点一次擦除。':a.tpu?'可在「设计孔形」调整轮廓，在「绘制孔位」排出花纹。':'沿整孔裁边，保留的孔都能选。';
   canvas.classList.toggle('brush',ink||map);canvas.style.cursor=map&&which===3?'grab':'';
-  lastView=render(canvas,{...d,parts:!tab&&show.checked?doc.parts:[]},{base:true,fit:.93,zoom:map?factor:1,pan:map?offset:[0,0],fine:doc.parts.length<90});
+  lastView=render(canvas,{...d,parts:(dark?layers.preview.checked:!tab&&show.checked)?doc.parts:[]},{base:true,fit:.93,zoom:map?factor:1,pan:map?offset:[0,0],fine:doc.parts.length<90});
   const {unit,dx,dy}=lastView;
   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.lineWidth=5;ctx.strokeStyle='#c92e46';
   for(const [x,y] of missing){ctx.beginPath();ctx.arc(dx+x*unit,dy-y*unit,Math.max(7,unit*.53),0,2*Math.PI);ctx.stroke()}
@@ -238,13 +251,13 @@ function plateMenu(advice=null){
   if(!withinPlate(d,[x,y])){last=null;return}
   if(brush===null){
    if(map){saveMap();brush=which===2?1:which===1?0:+!closedCell(d,x,y)}
-   else brush=plateTint(d,x,y)?0:1
+   else{if(tab===3)layers.save();brush=plateTint(d,x,y)?0:1}
   }
   const n=last?Math.max(Math.abs(x-last[0]),Math.abs(y-last[1])):1;
   if(!n)return;
   for(let i=1;i<=n;i++){
    const p=last?[x,y].map((v,j)=>Math.round(last[j]+(v-last[j])*i/n)):[x,y];
-   if(!map){if(withinPlate(d,p))a.marks[p.join()]=brush;continue}
+   if(!map){if(withinPlate(d,p))(tab===3?a.layers:a).marks[p.join()]=brush;continue}
    const [u,v]=p,U=bb.l+bb.r-u,V=bb.t+bb.b-v;
    const targets=mirror===2?[[u,v],[U,v],[u,V],[U,V]]:mirror?[[u,v],[U,v]]:[p];
    for(const pos of targets){
@@ -256,7 +269,7 @@ function plateMenu(advice=null){
   last=[x,y];refresh()
  }
  canvas.onpointerdown=e=>{
-  if(!e.isPrimary||e.button!==0||!(tab===2||!tab&&!a.tpu&&hand.checked))return;
+  if(!e.isPrimary||e.button!==0||!(tab===2||tab===3&&layers.draw.checked||!tab&&!a.tpu&&hand.checked))return;
   last=brush=drag=null;
   if(tab===2){
    const [x,y]=where(e);

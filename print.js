@@ -9,7 +9,14 @@ function printBoard(d){
  });
  let grid='';
  for(let y=t;y>=b;y--)for(let x=l;x<=r;x++)grid+=!plateCell(d,x,y)?'0':closedCell(d,x,y)?'2':'1';
- return {kind:'board',w:d.size,h:nRows(d),grid,ring}
+ const plate={kind:'board',w:d.size,h:nRows(d),grid,ring},a=layerConfig(d);
+ if(a&&(a.custom||a.base!==4||a.step!==10||a.first!==20||a.print||Object.keys(a.marks).length)){
+  let pattern='';
+  for(let y=t;y>=b;y--)for(let x=l;x<=r;x++)pattern+=plateTint(d,x,y)?'1':'0';
+  const {base,flower,first,step}=a;
+  Object.assign(plate,{kind:'relief',pattern,first,step,base,flower})
+ }
+ return plate
 }
 function sampleCard(i){
  const dots=Array.from({length:35},(_,j)=>'<circle cx="'+(13+12*(j%7))+'" cy="'+(13+12*Math.floor(j/7))+'" r="'+(portGauges[i]*.95)+'"/>').join('');
@@ -21,14 +28,14 @@ function printMenu(settings={}){
  const plate=printBoard(doc),design=doc.design||{},hearts=parts.some(o=>o.k>=7);
  const gauge=design.profile?portNames[design.profile]+'孔形':'收紧孔 '+(design.gauge||3.8)+' mm';
  const over=plate.w>37||plate.h>37;
- const info=measure(doc)+' · 厚 0.50 mm';
+ const relief=plate.kind==='relief',info=measure(doc)+' · 厚 '+layerSummary(doc);
  const options=(list,offset=0)=>list.map((label,i)=>'<option value="'+(i+offset)+'">'+label+'</option>').join('');
  dialog('3D 打印','<div class="printJob"><div class="molds plateTabs">'+['试扣小样','当前底板','花瓣与花心'].map((v,i)=>'<button data-job="'+i+'">'+v+'</button>').join('')+'</div>'+
  '<section id="calJob"><div class="swatchRow">'+portGauges.map((v,i)=>sampleCard(i)).join('')+'</div>'+
  '<p>一盘含三块试板、加宽卡头的 03 花瓣和两枚 B 花心。先试中间档，松了换小孔，难穿换大孔。</p>'+
  '<p><span class="guideDots" aria-hidden="true"><i></i><i></i><i></i></span>双导塞同排隔一孔，先穿一侧再压另一侧。平背款用外圈四孔穿瓣固定。</p></section>'+
- '<section id="boardJob" hidden><div class="boardThumb"><canvas id="jobThumb" width="300" height="300"></canvas><div><b>'+silhouettes[design.cut||0]+' · '+availableCount(doc)+' 孔</b><p>'+info+'<br>'+gauge+'</p><button class="text" id="tunePort">修改孔形</button></div></div>'+
- '<p>按当前外形和开孔位置生成单色 TPU 底板。彩色纹样仅供预览，整板打印前请先试扣。</p>'+(design.profile?'<p class="jobAlert">自选孔形可能过松或过紧，试扣小样仅对应三档收紧孔。':'<p hidden>')+'</p></section>'+
+ '<section id="boardJob" hidden><div class="boardThumb"><canvas id="jobThumb" width="300" height="300"></canvas><div><b>'+silhouettes[design.cut||0]+' · '+availableCount(doc)+' 孔</b><p>'+info+'<br>'+gauge+'</p><button class="text" id="tunePort">修改孔形</button><button class="text" id="tuneLayer">暗花层数</button></div></div>'+
+ (relief?'<p>'+layerRecipe(plate)+'使用单色 TPU，改厚后请先试扣。STL 不含切片参数，请按上方层高切片并保持 100% 比例。</p><button class="outlined" id="boardSTL">下载底板 STL</button>':'<p>按当前外形和开孔位置生成单色 TPU 底板。彩色纹样仅供预览，整板打印前请先试扣。</p>')+(design.profile?'<p class="jobAlert">自选孔形可能过松或过紧，试扣小样仅对应三档收紧孔。':'<p hidden>')+'</p></section>'+
  '<section id="catalogJob" hidden><label>打印范围<select id="jobScope"><option value="all">花瓣和花心</option><option value="petals">只打花瓣</option><option value="hearts">只打花心</option>'+libraryHeartOptions()+'</select></label><label>按颜色分盘<select id="jobColor"><option value="-1">全部同料打印</option>'+options(colorsUsed.map((v,i)=>(i+1)+' · '+(colors.find(q=>q[1]===v)?.[0]||'自定色')+' '+(/^#[0-9a-f]{6}$/i.test(v)?v:'')))+'</select></label>'+
  '<label '+(hearts?'':'hidden')+'>花心固定<select id="jobHeart"><option value="H">左右双导塞</option><option value="N">平背 · 外圈穿瓣</option></select></label>'+
  '<label id="batchLabel" hidden>本次分盘<select id="jobBatch"></select></label><div id="jobCounts"></div><button id="jobSTL" class="primary">下载本盘 STL</button><p id="jobTip"></p>'+
@@ -47,6 +54,7 @@ function printMenu(settings={}){
   let job={kind:'test'},error='',helper=true;
   mat.parentElement.hidden=$('.printJob .actions').hidden=$('.printJob .jobFoot').hidden=false;
   $('#previewJob').hidden=!tab;$('#previewJob').textContent='在打印板上预览尺寸';
+  $('.jobFoot').textContent=tab===1&&relief?'下载任务或发送到 Bambu Studio 需相生打印助手 1.2。直接下载 STL 无需助手。':'加宽卡头请用相生打印助手 1.1 或更新版本，也可直接下载插片 STL。';
   if(tab===1){
    job=plate;
    render($('#jobThumb'),{...doc,parts:[],design:{...design,tpu:true}},{base:true,fit:.93,zoom:1,pan:[0,0],fine:false});
@@ -78,6 +86,7 @@ function printMenu(settings={}){
    if(!items.length)error='没有匹配的插片，请更换范围或颜色。';
    if(direct)helper=false;
   }
+  if(relief)$('#boardSTL').disabled=!!error;
   $('#jobIssue').textContent=error;
   $('#jobFile').disabled=$('#jobLink').disabled=!!error||!helper||!mat.value;
   token=error||!helper||!mat.value?'':btoa(JSON.stringify({...job,material:+mat.value})).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
@@ -87,6 +96,8 @@ function printMenu(settings={}){
  $('#jobScope').onchange=()=>{filter.value='-1';refresh()};
  filter.onchange=()=>refresh();
  batch.onchange=heart.onchange=mat.onchange=()=>refresh(false);
+ $('#tuneLayer').onclick=()=>plateMenu(null,true);
+ if(relief)$('#boardSTL').onclick=()=>{try{downloadRelief(plate)}catch(e){$('#jobIssue').textContent=e.message}};
  $('#tunePort').onclick=()=>{plateMenu();$('[data-platepage="1"]').click()};
  $('#jobLink').onclick=()=>{if(token)location.href='xiangsheng3d://make/'+token};
  $('#jobFile').onclick=()=>{

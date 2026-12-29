@@ -165,7 +165,7 @@ function studioPreview(){
    button.onclick=()=>{opts[k]=i;show()}
   });
   mountedChoice.value=opts.cloth;
-  $('#shotMeasure').textContent=measure(doc)+(opts.cloth?'':' · 厚 0.50 mm')+'\n'+mountNote(doc,opts.cloth);
+  $('#shotMeasure').textContent=measure(doc)+(opts.cloth?'':' · 厚 '+layerSummary(mountedArt(doc,0)))+'\n'+mountNote(doc,opts.cloth);
   cancelAnimationFrame(request);request=requestAnimationFrame(()=>{if(c.isConnected)studioPhoto(c,doc,opts)})
  }
  save.onclick=()=>{

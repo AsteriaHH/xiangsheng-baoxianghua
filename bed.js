@@ -118,7 +118,7 @@ function bedPreview(tab=0,settings={}){
   }
   const tray=pages[+page.value]||[],ext=bedBounds(doc,tab,tray);
   paintBed($('#bedCanvas'),doc,tab,tray,ext);
-  $('#bedKind').textContent=flat?'本盘 '+tray.length+' 件 · 平铺宽 × 高':tab?'底板宽 × 高 · 厚 0.50 mm':'含底板的组装宽 × 高';
+  $('#bedKind').textContent=flat?'本盘 '+tray.length+' 件 · 平铺宽 × 高':tab?'底板宽 × 高 · 厚 '+layerSummary(mountedArt(doc,0)):'含底板的组装宽 × 高';
   $('#bedMeasure').textContent=ext?number(ext[2]-ext[0])+' × '+number(ext[3]-ext[1])+' mm':'暂无匹配插片';
   const flower=$('#flowerMeasure');flower.hidden=tab!==0||!doc.parts.length;
   if(!flower.hidden){

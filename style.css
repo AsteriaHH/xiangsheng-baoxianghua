@@ -1140,3 +1140,48 @@ nav [data-act=delete]:hover:not(:disabled){color:#a94966;background:#fff0f4}
 @media(max-width:380px){
  .quick:has([data-act=remix]:not([hidden])) #measure{white-space:normal;line-height:1.2;text-wrap:balance;min-width:60px}
 }
+
+/* Single-filament printing. The repeat and brush edit height, never holes. */
+.plateOpts>.plateTabs:has([data-platepage="3"]:not([hidden])){grid-template-columns:1.16fr 1fr 1fr 1fr}
+#toLayers{width:100%;margin-top:14px;color:var(--accent);height:40px}
+.heightPick,.heightPick label,.layerRow,.reliefDiff{display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:.87rem}
+.heightPick select{font:inherit;color:var(--ink);padding:6px;border-radius:8px;border:1px solid var(--bd);background:#fff}
+.layerRows{padding:12px 14px 5px;background:#f8f6fb;border-radius:12px;margin:12px 0}
+.layerRow{height:34px;gap:12px}
+.layerRow input{min-width:0;flex:1;accent-color:var(--accent);margin:0}
+.layerRow output{font-weight:500;font-variant-numeric:tabular-nums;min-width:108px;text-align:right}
+.reliefDiff{border-top:1px solid #e6e2ed;margin-top:7px;color:#714f98}
+.reliefDiff b{font-weight:500}
+.molds.reliefMoods{grid-template-columns:repeat(3,1fr)}
+#reliefPanel .weaveTools,#reliefPanel .repeatSize{margin-top:11px}
+#reliefPanel .outlined{height:32px;padding:0 9px}
+#boardSTL{width:100%;margin-top:8px}
+@media(max-width:735px){
+ .heightPick,.heightPick label,.layerRow,.reliefDiff,#reliefPanel button,#reliefPanel .weaveTools label{font-size:.79rem;gap:4px}
+ .heightPick select{padding:6px 0}
+ .layerRows{padding:6px 9px 0;margin:7px 0}
+ .layerRow{height:28px}.layerRow output{min-width:98px}
+ #reliefPanel .weaveTools{margin-top:6px}
+ #reliefPanel .outlined{padding:0 4px}
+ .plate:has(#reliefPanel:not([hidden])) .sample{position:sticky;top:0;z-index:2;background:white}
+ .plate:has(#reliefPanel:not([hidden])) .sample #cloth{height:min(24dvh,55vw)}
+ .plateOpts>.plateTabs button{padding:0 1px;font-size:.76rem}
+}
+#tuneLayer{margin-left:10px}
+.molds.reliefSets{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px}
+.plateOpts .reliefSets button{font-size:.81rem;height:33px}
+#reliefPanel .repeatSize{margin-top:13px}
+@media(max-width:735px){
+ .plate:has(#reliefPanel:not([hidden])) .sample #cloth{height:min(22dvh,52vw)}
+ .plate:has(#reliefPanel:not([hidden])) .sample{top:-5px}
+ .plateOpts .reliefSets button{font-size:.73rem;letter-spacing:-.2px}
+ .molds.reliefSets{margin-bottom:8px;gap:4px}
+ #reliefPanel .repeatSize{margin-top:8px}
+ #dialogBody .plate:has(#reliefPanel:not([hidden])) #cutNote{padding-bottom:6px;font-size:.77rem}
+}
+@media(max-width:355px){
+ .plateOpts>.plateTabs button,#reliefPanel .reliefSets button{font-size:.69rem}
+ #reliefPanel .weaveTools{gap:2px;flex-wrap:wrap}
+ .heightPick{flex-wrap:wrap}
+ .heightPick label{flex-direction:column;flex:auto}
+}

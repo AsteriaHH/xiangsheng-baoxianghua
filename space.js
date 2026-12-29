@@ -19,7 +19,8 @@ const thickness=[.48,.40,.48,.40,.48,.48,.40,.72,.72,.72,.72,.5];
 // Cut the flat outline into transverse strips before bending, to keep the perforations open.
 let cachedAssembly;
 function solidParts(doc,board){
- const key=JSON.stringify([doc.parts,board?[doc.size,nRows(doc),doc.design?.profile,doc.design?.gauge,doc.design?.radii,!!customLayout(doc)]:0]);
+ const layers=board&&layerConfig(doc),boardH=layers?layerHeight(layers,hasRelief(layers)?Math.max(layers.base,layers.flower):layers.base):.5;
+ const key=JSON.stringify([doc.parts,board?[doc.size,nRows(doc),doc.design?.profile,doc.design?.gauge,doc.design?.radii,!!customLayout(doc),boardH]:0]);
  if(cachedAssembly?.key===key)return cachedAssembly;
  const geo=geometry(doc.parts),pieces=[];
  const clearance=new Map();
@@ -31,7 +32,7 @@ function solidParts(doc,board){
  let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
  const bound=(x,y,z)=>{minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z)};
  function build(o,source=meshKit[o.k]){
-  const [vs,tr,edge]=source,heart=o.k>=7,offset=thickness[o.k]/(2*PITCH);
+  const [vs,tr,edge]=source,heart=o.k>=7,offset=(o.k===11?boardH:thickness[o.k])/(2*PITCH);
   const p=new Float32Array(vs.length*3),size=vs.length/2,normal=new Float32Array(size*3);
   let curve=new Map();
   for(let j=0;j<size;j++){
@@ -60,10 +61,10 @@ function solidParts(doc,board){
  for(let o of geo.values())pieces.push(build(o));
  let tile=null;
  if(board||!pieces.length){
-  const bb=boardBounds(doc);bound(bb.l-.57,bb.b-.57,-.5/PITCH);bound(bb.r+.57,bb.t+.57,0);
+  const bb=boardBounds(doc);bound(bb.l-.57,bb.b-.57,-boardH/PITCH);bound(bb.r+.57,bb.t+.57,0);
   if(board){
    const tileBase={k:11,id:0,a:[0,0]};
-   tile=build(tileBase,portMesh(doc.design||{}));
+   tile=build(tileBase,portMesh(doc.design||{}));tile.mm=boardH;
    if(customLayout(doc))tile.solid=build(tileBase,[[-5000,-5000,5000,-5000,5000,5000,-5000,5000],[0,1,2,0,2,3],[]])
   }
  }
@@ -125,16 +126,22 @@ function renderSpace(cv,doc,opt={}){
    let d=nx*cx+ny*cy+nz*cz,light=(d<0?-1:1)*(-.32*(nx*ax+ny*ay+nz*az)+.41*(nx*bx+ny*by+nz*bz)+.86*d);
    shade[j]=.79+.265*Math.max(0,light)+.036*Math.pow(Math.max(0,light),14)
   }
+  const layers=isTile&&layerConfig(doc),ink=isTile?parseInt(reliefInk(doc).slice(1),16):value;
   let box=isTile?boardBounds(doc):{l:0,r:0,b:0,t:0};
   for(let tx=box.l;tx<=box.r;tx++)for(let ty=box.b;ty<=box.t;ty++){
+   let dz=0;
    if(isTile){
     if(!plateCell(doc,tx,ty)||closedCell(doc,tx,ty)!==(isTile===2))continue;
-    const tintValue=plateTint(doc,tx,ty)?parseInt(doc.design.ink.slice(1),16):value;
+    const printed=plateTint(doc,tx,ty),tintValue=printed?ink:value;
+    if(layers)dz=(layerHeight(layers,printed?layers.flower:layers.base)-tile.mm)/PITCH;
     r=tintValue>>16;g=tintValue>>8&255;b=tintValue&255
    }
    const sx=(ax*tx+ay*ty)*unit,sy=-(bx*tx+by*ty)*unit,sz=cx*tx+cy*ty;
    if(isTile&&(X[0]+sx< -unit*2||X[0]+sx>w+unit*2||Y[0]+sy< -unit*2||Y[0]+sy>h+unit*2))continue;
-   for(let i=0;i<size*2;i++){px[i]=X[i]+sx;py[i]=Y[i]+sy;pz[i]=Z[i]+sz}
+   for(let i=0;i<size*2;i++){
+    const rise=i<size?dz:0;
+    px[i]=X[i]+sx+unit*az*rise;py[i]=Y[i]+sy-unit*bz*rise;pz[i]=Z[i]+sz+cz*rise
+   }
    for(let i=0;i<tr.length;i+=3){
     let a=tr[i],b=tr[i+1],c=tr[i+2];
     if(!isTile||cz>=0)face(a,b,c,0);
@@ -146,7 +153,10 @@ function renderSpace(cv,doc,opt={}){
    }
    if(isTile){
     for(const [u,v] of [[0,1],[1,1],[1,0],[0,0]]){
-     if(withinPlate(doc,[tx+(u===v?(u?1:-1):0),ty+(u!==v?(u?1:-1):0)]))continue;
+     const nx=tx+(u===v?(u?1:-1):0),ny=ty+(u!==v?(u?1:-1):0);
+     if(withinPlate(doc,[nx,ny])){
+      if(!layers||dz<0||layerHeight(layers,plateTint(doc,nx,ny)?layers.flower:layers.base)>=tile.mm)continue
+     }
      const corners=[];for(let j=0;j<size;j++)if(Math.abs(p[3*j+(u===v?0:1)]-(u?.5:-.5))<.001)corners.push(j);
      if(corners.length>=2){const j=u===v?1:0;corners.sort((a,b)=>p[3*a+j]-p[3*b+j]);let a=corners[0],b=corners.at(-1);face(a,b,b+size,.73);face(b+size,a+size,a,.73)}
     }
