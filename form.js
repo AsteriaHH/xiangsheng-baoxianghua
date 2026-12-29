@@ -138,6 +138,8 @@ function formViewer(form,pic,poses,dress){
   g.setTransform(scale,0,0,scale,-view.x*scale,-view.y*scale);
   g.imageSmoothingQuality='high';
   const {grid,unproject,i:pose}=dressPose(step,form,g,pic,poses);
+  const coat=style>=5;
+  if(coat)coatGrid(form,grid,step);
   poseMap=(x,y)=>{
    const v=unproject(y),row=grid[Math.round(v)];
    if(!row||Math.abs(x-row.x)>row.w+6)return null;
@@ -145,7 +147,7 @@ function formViewer(form,pic,poses,dress){
    return Math.abs(a)<=Math.PI/2?[a*row.R,v]:null
   };
   const start=Math.max(0,Math.floor((grid[245].y-view.y-12)*scale)),end=Math.min(H,Math.ceil((grid[1082].y-view.y+14)*scale));
-  const left=Math.max(0,Math.floor((258-view.x)*scale)),right=Math.min(W,Math.ceil((765-view.x)*scale));
+  const left=Math.max(0,Math.floor(((coat?171:258)-view.x)*scale)),right=Math.min(W,Math.ceil(((coat?846:765)-view.x)*scale));
   const finish=()=>{
    ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingQuality='high';
    ctx.drawImage(surface,0,0,ctx.canvas.width,ctx.canvas.height);previous=key
@@ -154,44 +156,64 @@ function formViewer(form,pic,poses,dress){
   const w=right-left,h=end-start,N=w*h,x0=view.x+left/scale,y0=view.y+start/scale;
   const frame=g.getImageData(left,start,w,h),color=frame.data;
   let front;
-  if(!pose){
+  if(!pose&&!coat){
    m.setTransform(scale,0,0,scale,-view.x*scale,-view.y*scale);m.clearRect(0,0,1024,1536);m.fill(dress);
    front=m.getImageData(left,start,w,h).data
   }
-  const transparent=pieces.some(o=>o.alpha<1),under=transparent?new Uint8ClampedArray(color.length):null;
-  const depth=new Float32Array(N).fill(-1000),skin=new Uint8Array(N),owners=new Int32Array(N);
-  const elevation=new Float32Array(N),maskInk=overlay?new Uint32Array(N):null;
+  const sleeves=wearStyles[style]?.sleeve;
+  const fore=sleeves&&sleeveGrid(form,grid,step,0,style);
+  const aft=sleeves&&pose!==4&&sleeveGrid(form,grid,step,1,style);
+  if(aft)renderLayer(aft,true,grid);
+  if(fore&&(!pose||pose===8))renderLayer(fore,true,grid);
+  renderLayer(grid,false);
+  if(fore&&pose&&pose!==8)renderLayer(fore,true);
+  g.putImageData(frame,left,start);finish();
+  function renderLayer(grid,arm,behind){
+  const plain=baseOnly||arm&&!(cfg.sleeves&&cfg.repeat);
+  const transparent=!plain&&pieces.some(o=>o.alpha<1),under=transparent?new Uint8ClampedArray(color.length):null;
+  const depth=plain?null:new Float32Array(N).fill(-1000),skin=new Uint8Array(N),owners=plain?null:new Int32Array(N);
+  const elevation=plain?null:new Float32Array(N),maskInk=overlay&&!arm&&!plain?new Uint32Array(N):null;
   const C=Math.cos(cfg.rotation*Math.PI/180),S=Math.sin(cfg.rotation*Math.PI/180);
-  const ox=form.origin(cfg),oy=cfg.y,loop=cfg.repeat,pi=Math.PI;
+  const ox=arm?0:form.origin(cfg),oy=arm?(260+sleeves)/2:cfg.y,loop=cfg.repeat,pi=Math.PI;
   const wrap=a=>a-2*pi*Math.floor((a+pi)/(2*pi));
   for(let y=0;y<h;y++){
    const v=unproject(y0+(y+.5)/scale),section=grid[Math.round(v)];
-   if(!section)continue;
+   if(!section){if(arm)skin.fill(1,y*w,(y+1)*w);continue}
    const {x:cx,w:radius,shift,R}=section;
+   const torso=behind?.[Math.round(v)];
    for(let x=0,j=y*w;x<w;x++,j++){
     const b=j*4;
+    if(torso&&v<472&&Math.abs(x0+(x+.5)/scale-torso.x)<torso.w-1){skin[j]=1;continue}
     // Hands and arms are foreground occluders, including in profile.
-    if(color[b]-color[b+2]>6){skin[j]=1;continue}
+    if(!coat&&color[b]-color[b+2]>6){skin[j]=1;continue}
     const s=(x0+(x+.5)/scale-cx)/radius;
     if(v>1082-16*Math.min(1,s**4)||v<294&&front&&!front[b+3]){skin[j]=1;continue}
     const outside=Math.abs(s)>=1||front&&!front[b+3];
+    if(coat&&outside){skin[j]=1;continue}
     if(outside&&!style)continue;
     const a=wrap(Math.asin(clamp(s,-1,1))-shift),co=Math.sqrt(Math.max(0,1-s*s));
     const back=Math.abs(a)>pi/2,local=back?a-Math.sign(a)*pi:a;
-    const edge=style?styleEdge(style,local,v,back):0;
+    const edge=arm?Math.min(v-260,sleeves-v):style?styleEdge(style,local,v,back):0;
     // Keep raised inserts visible at the silhouette, but don't leave
     // fragments hanging in mid-air below short or asymmetric hems.
-    if(outside){if(edge<0)skin[j]=1;continue}
-    depth[j]=radius*co;
+    if(outside){if(edge<0||coat)skin[j]=1;continue}
+    if(!plain)depth[j]=radius*co;
     const u=local*R;
     const brightness=clamp(color[b+1]/217,.67,1.1);
     let folds=1;
     if(style){
-     folds=dressFinish(color,b,style,local,v,back,edge,co);
+     // The V opening reveals the white inner layer, even in a profile
+     // where the photo's bare upper arm used to enter the neckline.
+     if(style===5&&!arm&&!back&&v>271&&v<460&&edge<0){
+      const white=219*(.81+.2*co-.045*s);
+      color[b]=white;color[b+1]=white-1;color[b+2]=white+7
+     }
+     folds=arm?coatFinish(color,b,style,local,v,back,edge,co,true):dressFinish(color,b,style,local,v,back,edge,co);
+     if(!folds&&loop)skin[j]=1;
      if(edge<0){skin[j]=1;if(!overlay)continue}
     }
-    if(baseOnly||back&&!loop)continue;
-    if(overlay){
+    if(plain||back&&!loop)continue;
+    if(maskInk){
      const tx=Math.floor((u+300)*overlay.w/600),ty=Math.floor((v-205)*overlay.h/900);
      const idx=4*(ty*overlay.w+tx);
      if(overlay.buf[idx+3])maskInk[j]=idx
@@ -203,11 +225,11 @@ function formViewer(form,pic,poses,dress){
     if(tx<0||tx>=1||ty<0||ty>=1)continue;
     const k=4*(Math.floor(ty*th)*tw+Math.floor(tx*tw)),a0=tex[k+3]/255;
     if(!a0)continue;
-    const lum=(.68+.36*co-.076*s)*brightness*folds;
+    const lum=(.68+.36*co-.076*s)*(coat?1:brightness)*(folds||1);
     for(let j0=0;j0<3;j0++)color[b+j0]=color[b+j0]*(1-a0)+tex[k+j0]*lum*a0
    }
   }
-  if(baseOnly){g.putImageData(frame,left,start);return finish()}
+  if(plain)return;
   // Cache transformed vertices per instance. A depth test handles overhang,
   // self-occlusion, and which of two interlocked petals passes over the other.
   let buf,rgb,alpha,id=0;
@@ -241,7 +263,7 @@ function formViewer(form,pic,poses,dress){
    }
   }
   const minV=Math.max(245,unproject(y0)-8),maxV=Math.min(1082,unproject(y0+h/scale)+8);
-  const rx=315+Math.abs(ox),ry=Math.max(Math.abs(minV-oy),Math.abs(maxV-oy));
+  const rx=(arm?110:coat?390:315)+Math.abs(ox),ry=Math.max(Math.abs(minV-oy),Math.abs(maxV-oy));
   const cols=loop?Math.ceil((rx*Math.abs(C)+ry*Math.abs(S))/sw+.5):0,rows=loop?Math.ceil((rx*Math.abs(S)+ry*Math.abs(C))/sh+.5):0;
   for(let col=-cols;col<=cols;col++)for(let row=-rows;row<=rows;row++){
    const X=ox+col*sw*C-row*sh*S,Y=oy+row*sh*C+col*sw*S;
@@ -249,8 +271,9 @@ function formViewer(form,pic,poses,dress){
     if(!piece.alpha)continue;
     const {v,tr,normal,size,edge,rad}=piece;
     const midY=Y+piece.y*C+piece.u*S,midU=X+piece.u*C-piece.y*S;
-    if(midY<minV-rad||midY>maxV+rad||Math.abs(midU)>290+rad)continue;
-    const sec=grid[clamp(Math.round(midY),245,1082)];
+    if(midY<minV-rad||midY>maxV+rad||Math.abs(midU)>rx+rad)continue;
+    if(arm&&(midY<260-rad||midY>sleeves+rad))continue;
+    const sec=grid[clamp(Math.round(midY),arm?261:245,arm?sleeves:1082)];
     if(Math.abs(midU)>sec.R*pi/2+rad*2)continue;
     const side=wrap(midU/sec.R+sec.shift);
     for(let back=0;back<=(loop?1:0);back++){
@@ -294,11 +317,11 @@ function formViewer(form,pic,poses,dress){
    if(owners[j]&&(owners[j-tap]!==owners[j]||owners[j-tap*w]!==owners[j]))gain+=.12*opacity[owners[j]];
    if(gain!==1)for(let b=j*4;b<j*4+3;b++)color[b]*=gain
   }
-  if(overlay)for(let j=0;j<N;j++)if(maskInk[j]){
+  if(maskInk)for(let j=0;j<N;j++)if(maskInk[j]){
    const p=maskInk[j],a=overlay.buf[p+3]/255;
    for(let k=0;k<3;k++)color[j*4+k]=color[j*4+k]*(1-a)+overlay.buf[p+k]*a
   }
-  g.putImageData(frame,left,start);finish()
+  }
  }
  return {draw,update,marks,unproject:(x,y)=>poseMap?.(x,y),invalidate(){previous=''}}
 }

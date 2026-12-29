@@ -5,7 +5,7 @@ function garmentFront(form,garment=0){
  const rows=[];
  for(let y=245;y<=1082;y++){
   const [,,w,h]=form.at(y),radius=(w+h)*.5;
-  const maxA=y<273?Math.PI/2:y<395?Math.PI/2-.45*Math.sin(Math.PI*(y-273)/122):Math.PI/2;
+  const maxA=garment>=5||y<273?Math.PI/2:y<395?Math.PI/2-.45*Math.sin(Math.PI*(y-273)/122):Math.PI/2;
   const limit=radius*maxA,arc=[0],points=[];
   for(let u=0;u<=Math.ceil(limit);u++){
    const p=form.surface(y,u/radius);
@@ -24,6 +24,11 @@ function garmentFront(form,garment=0){
   const y=Math.round(v),a=Math.abs(u),row=rows[y];
   if(garment===3&&v<467+n)return '裙腰';
   if(garment===1&&v>536-n)return '马甲下摆';
+  if(garment>=5&&row){
+   if(styleEdge(garment,u/row.radius,v,false)<n)return v>(garment===5?560:405)?'外套下摆':garment===5?'西装领口':'领口';
+   if(garment===5&&v>450&&Math.abs(u-8)<n+4)return '门襟';
+   if(garment===7&&v>400&&v<585&&Math.abs(a/row.radius*123-106)<n+5)return '手臂开口'
+  }
   const top=245+27*Math.cos(Math.min(Math.PI/2,a/46.5))**3;
   if(v<top+n)return a<72?'领口':'肩线';
   if(v>1082-n)return '下摆';
@@ -135,7 +140,7 @@ function panelAdvisor(d,dress,form,garment=0){
   c.save();
   if(three)surf.lines(c,style);
   else{
-   if(style||garment){c.save();c.clip(dress);c.translate(cfg.x-center,0);surf.lines(c,style,!garment);c.restore()}
+   if(style||garment){c.save();if(garment<5)c.clip(dress);c.translate(cfg.x-center,0);surf.lines(c,style,!garment);c.restore()}
    if(!garment){c.strokeStyle='#805396';c.lineWidth=1.9;c.setLineDash([6,5]);c.stroke(dress);c.setLineDash([])}
   }
   c.translate(three?center:cfg.x,cfg.y);c.rotate(rad);c.scale(pitch,pitch);
@@ -156,7 +161,10 @@ function panelAdvisor(d,dress,form,garment=0){
   $('#cutCurve').textContent=surf.measure(spans);
   const upper=cfg.y-(Math.abs(cs)*nRows(d)+Math.abs(sn)*d.size)/2,lower=cfg.y*2-upper;
   const sewing=edges.has('公主线')||edges.has('腰节缝')?'沿分割线分片，扣孔避开缝份。':upper<425&&lower>328?'胸部起伏大，避开胸省尖，先试窄片。':upper<535&&lower>480?'腰部收省，留出弯腰活动量。':upper<695&&lower>585?'臀围处先核对坐姿松量。':upper>=695?'裙摆有放量，分片后对齐相邻花位。':'肩部和袖窿需留出抬臂空间。';
-  const detail=garment===3?'避开腰头和褶底，先核对褶面展开宽度。':
+  const detail=garment===5?'避开翻驳线、门襟和袋口，肩部另留垫肩余量。':
+   garment===6?'避开门襟和袖窿，先核对箱型短外套的下摆折边。':
+   garment===7?'沿放摆方向分段排花，留出手臂开口。':
+   garment===3?'避开腰头和褶底，先核对褶面展开宽度。':
    garment===1&&edges.has('马甲下摆')?'把花位上移，避开马甲下摆和门襟。':
    garment===4&&edges.has('衣片下摆')?'顺斜摆分段排花，留出折边宽度。':
    garment===2&&edges.has('领口或肩带')?'先核对肩带净宽，较大的花移到领口下方。':sewing;

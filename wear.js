@@ -8,6 +8,7 @@ function wearPreview(){
  let cfg=wearLast?.source===doc?wearLast:{source:doc,x:506,y:393,rotation:0,repeat:false,clip:false,view:0};
  cfg.yaw??=0;
  cfg.garment??=0;cfg.mix??=false;
+ cfg.ease??=10;cfg.sleeves??=false;
  wearLast=cfg;
  dialog('面料上身预览',
   '<section id="wear"><div class="wearPhoto"><canvas id="wearCanvas" width="1024" height="1536" aria-label="拖动面料，或点击指定位置。方向键可微调" tabindex="0"></canvas><output id="wearYaw" hidden></output>'+
@@ -30,12 +31,17 @@ function wearPreview(){
  $('#wearKind').style.setProperty('--board-ink',doc.board);
  if(!doc.parts.length)cfg.compact=false;
  const dress=new Path2D('M393 269 Q432 262 452 249 C469 278 546 281 562 250 Q584 264 622 272 Q611 301 617 354 C618 394 600 453 596 482 C586 541 610 553 632 634 C655 729 660 908 686 1069 C641 1096 407 1094 322 1070 C346 944 348 755 376 642 C391 582 420 544 416 497 C415 462 394 412 395 365 Q404 297 393 269Z');
- const form=dressForm(),estimate=wearPlanner(doc,form);
+ let form=wearShell(cfg.garment,cfg.ease),estimate=wearPlanner(doc,form);
+ function changeShell(){
+  form=wearShell(cfg.garment,cfg.ease);
+  estimate=wearPlanner(doc,form);
+  viewer=assess=cutKey=budgetKey=null
+ }
  let cutLayer,cutKey,materialCenter,swatch,budgetKey;
  let viewport,sw,sh,ready=false,drag=null,raf,spinning=false,viewer,assess,plan,original;
  function updateBudget(){
   if(original||!swatch)return;
-  const key=[cfg.garment,cfg.repeat,cfg.compact,cfg.mix,board.value,...(cfg.repeat?[cfg.x,cfg.y,cfg.rotation]:[])].join();
+  const key=[cfg.garment,cfg.repeat,cfg.compact,cfg.mix,cfg.sleeves,cfg.ease,board.value,...(cfg.repeat?[cfg.x,cfg.y,cfg.rotation]:[])].join();
   if(key===budgetKey)return;
   const laser=+board.value;
   showWearBudget(estimate(cfg,swatch,sw,sh,laser,cfg.mix),cfg,laser);
@@ -84,7 +90,7 @@ function wearPreview(){
  }
  function frame(){
   const width=[1024,620,320][cfg.view],height=width*1.5;
-  const x=cfg.view===2&&!spinning?cfg.x:506,y=cfg.view===2?cfg.y:665;
+  const x=cfg.view===2&&!spinning?cfg.x:506,y=cfg.view===2?cfg.y:cfg.garment>=5?572:665;
   viewport={x:clamp(x-width/2,0,1024-width),y:clamp(y-height/2,0,1536-height),width,height};
   $('#wearRule').style.width=100*wearRatio/width*100+'%'
  }
@@ -135,6 +141,10 @@ function wearPreview(){
    all('#'+name+' button').forEach((b,i)=>{b.classList.toggle('on',idx===i);b.setAttribute('aria-pressed',idx===i)})
   }
   all('#wearSpots button').forEach((b,i)=>b.textContent=wearStyles[cfg.garment].spots[i]);
+  $('#outerFit').hidden=cfg.garment<5;
+  $('#coatEase').value=cfg.ease;$('#coatMM').textContent=cfg.ease+' mm';
+  $('#coatSleeve').hidden=!wearStyles[cfg.garment].sleeve;
+  $('#sleeveFill').checked=cfg.sleeves;
   clip.disabled=cfg.repeat;clip.checked=cfg.repeat||cfg.clip;
   angle.value=cfg.rotation;$('#wearDeg').textContent=cfg.rotation+'°';
   redrawWear()
@@ -239,10 +249,12 @@ function wearPreview(){
  }
  all('#wearStyles button').forEach((b,i)=>b.onclick=()=>{
   if(i===cfg.garment)return;
-  cfg.garment=i;assess=null;cutKey=null;
+  cfg.garment=i;changeShell();
   if(!cfg.repeat)seatOnStyle();
   cfg.clip=true;frame();sync()
  });
+ $('#coatEase').oninput=e=>{cfg.ease=+e.target.value;changeShell();sync()};
+ $('#sleeveFill').onchange=e=>{cfg.sleeves=e.target.checked;viewer?.invalidate();sync()};
  all('#wearInks button').forEach((b,i)=>b.onclick=()=>{cfg.mix=!!i;sync()});
  all('#wearViews button').forEach((b,i)=>b.onclick=()=>{cfg.view=i;frame();sync()});
  all('#wearMode button').forEach((b,i)=>b.onclick=()=>{
@@ -254,7 +266,7 @@ function wearPreview(){
  $('#wearReset').onclick=()=>{
   $('#cutStyle').value='0';$('#cutAllowance').value='10';$('#cutMM').textContent='10 mm';
   Object.assign(cfg,{garment:0,mix:false,seam:'0',margin:'10',x:506,y:393,rotation:0,view:0,repeat:false,compact:false,clip:false});
-  assess=null;$('#wearBudget').open=false;
+  cfg.ease=10;cfg.sleeves=false;changeShell();$('#wearBudget').open=false;
   cfg.yaw=0;gesture(false);
   material();frame();sync()
  };
@@ -282,8 +294,8 @@ function wearPreview(){
   if(original.cfg.repeat)seatOnStyle();
   original.x=cfg.x;original.y=cfg.y;
   const structure=$('#cutStyle');
-  structure.options[0].textContent=['连身前片','马甲前片','吊带裙前片','半裙前片','斜肩裙前片'][cfg.garment];
-  structure.disabled=cfg.garment===3;
+  structure.options[0].textContent=['连身前片','马甲前片','吊带裙前片','半裙前片','斜肩裙前片','西装前片','外套前片','斗篷前片'][cfg.garment];
+  structure.disabled=cfg.garment===3||cfg.garment>=5;
   structure.value=structure.disabled?'0':cfg.seam??'0';
   gesture(false);material();
   $('#wear').classList.add('cutView');showCutView(cfg.view===0?1:cfg.view);if(original.spinning&&Math.cos(cfg.yaw)<.15)cfg.yaw=.54;cutTurn(original.spinning)
