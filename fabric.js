@@ -133,7 +133,9 @@ function smallBloom(rad,pal,rich=false){
  for(let ring=0;ring<rings;ring++){
   const diag=ring===0?!straight:straight;
   const end=diag?Math.min(5,rad-1):Math.min(6,rad),a=diag?[2,2]:[0,2],b=diag?[end,end]:[0,end];
-  const k=choose([2,4,6].filter(k=>L[k]>=dist(a,b))),inv=Math.random()<.46;
+  if(rad===4){a[0]=diag?1:0;a[1]=diag?1:2;if(!diag)b[0]=2}
+  if(rad===5&&diag)a[0]=a[1]=1;
+  const k=choose([2,4,6].filter(k=>L[k]>=dist(a,b)&&dist(a,b)>=L[k]*.64)),inv=Math.random()<.46;
   let role=roles[ring];
   for(let j=0;j<4;j++){
    d.parts.push({k,inv,id:d.parts.length+1,group:ring+1,a:turn(a,j),b:turn(b,j),color:palettes[pal][role],role})
@@ -142,10 +144,10 @@ function smallBloom(rad,pal,rich=false){
  d.parts.push({k:choose([7,8,9,10]),id:d.parts.length+1,group:rings+1,a:[0,0],b:null,inv:false,role:3,color:palettes[pal][3]});
  return d
 }
-function newBloom(w,h,pal,avoid=-1){
+function variantBloom(w,h,pal,avoid,strength){
  const ids=shuffle(forms.map((f,i)=>i).filter(i=>i!==avoid));
  for(const i of ids){
-  const d=template(i,pal),box=mountBounds(d.parts);
+  const d=template(i,pal,strength),box=mountBounds(d.parts);
   if(box.w>w||box.h>h)continue;
   const groups=[...new Set(d.parts.filter(o=>o.k<7).map(o=>o.group))];
   for(const group of shuffle(groups).slice(0,2)){
@@ -153,7 +155,7 @@ function newBloom(w,h,pal,avoid=-1){
    if(Math.random()<.28)continue;
    for(let k of shuffle([0,1,2,3,4,5,6].filter(k=>k!==old&&Math.abs(L[k]-L[old])<1.95))){
     batch.forEach(o=>o.k=k);
-    if(validArt(d.parts))break;
+    if(validArt(d.parts)&&(!strength||[...geometry(d.parts).values()].every(o=>o.k>=7||o.span>=.64*pieceLength(o))))break;
     batch.forEach(o=>o.k=old)
    }
   }
@@ -163,12 +165,13 @@ function newBloom(w,h,pal,avoid=-1){
  }
  const radius=Math.floor((Math.min(w,h)-1)/2);
  for(let j=0;j<12;j++){
-  const d=smallBloom(clamp(radius,4,6),pal);
+  const d=smallBloom(clamp(radius,4,6),pal,strength>=2);
   const area=flowerBounds(d.parts);if(area.w<=w&&area.h<=h&&validArt(d.parts))return d
  }
- return smallBloom(4,pal)
+ return smallBloom(4,pal,strength>=2)
 }
 function setArtwork(next,onBoard=false){
+ if(!next.join&&doc.join)next.join=copy(doc.join);
  remember();doc=next;mode='view';sym=1;pivot=[0,0];cancel();resetView();resetCamera();tilt=false;base=onBoard;
  group=!doc.fabric;pick(doc.parts[0]);pset=Math.max(0,Math.floor(doc.pal/3));update()
 }

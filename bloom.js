@@ -9,7 +9,7 @@ try{
 }catch{}
 function syncBloomControls(){
  const {kind,levels,keep}=bloomPrefs,b=el('rollOpts');
- const detail=[kind?formations[kind]:'随机成型',levels?layerNames[levels]:'随机层数',keep?'沿用配色':''].filter(Boolean).join(' · ');
+ const detail=[roundLevels[roundLevel],kind?formations[kind]:'随机成型',levels?layerNames[levels]:'随机层数',keep?'沿用配色':''].filter(Boolean).join(' · ');
  b.classList.toggle('fixed',!!(kind||levels||keep));b.title='成型方式和花瓣层数 · '+detail;
  el('roll').title='随机一朵 · '+detail
 }
@@ -27,6 +27,16 @@ function armsFor(kind,radius,depth){
   rays.push({nodes,count,other})
  };
  const tight=radius<8;
+ if(radius<=6){
+  if(kind===1)arm([[1,1],[3,3],[4,4],[2,4]]);
+  if(kind===2)arm([[0,2],[2,4],[4,3],[4,1]]);
+  if(kind===3){
+   arm([[1,1],[3,3],[4,4],[4,3]]);
+   arm([[0,2],[2,4],[-2,4],[3,4]],4,true)
+  }
+  if(kind===4)for(const s of [1,-1])arm([[s,2],[s*3,4],[s*4,1],[s*4,2]],4,s===-1);
+  return rays
+ }
  if(kind===1){
   const count=tight?4:choose([4,6,8]);
   let start=Math.min(n,radius-depth+1);
@@ -44,16 +54,16 @@ function armsFor(kind,radius,depth){
  }
  return rays
 }
-function assembleBloom(kind,depth,w,h,pal){
+function rollArms(kind,depth,w,h,pal,strength,local){
  const radius=Math.floor((Math.min(w,h)-1)/2);
- if(radius<depth+3)return null;
- const d={size:w,rows:h,design:doc.design,parts:[],alpha:1,pal,form:null,shapeName:formations[kind]};
+ if(radius<4)return null;
+ const d={size:w,rows:h,design:local?undefined:doc.design,parts:[],alpha:1,pal,form:null,shapeName:formations[kind]};
  const arms=armsFor(kind,radius,depth);
  let groupId=0;
  for(let level=0;level<depth;level++){
   for(const ray of arms){
    const {nodes,count,other}=ray,role=(other?[2,5,6]:[1,3,2])[level],root=level===0;
-   const geo=root?null:geometry(d.parts),slot=!root&&Math.random()<.22?1:0;
+   const geo=root?null:geometry(d.parts),slot=!root&&radius>=7&&Math.random()<.14?1:0;
    const paths=Array.from({length:count},(_,j)=>{
     const a=root?repeated(nodes[0],j,count,[0,0]):[ray.ids[j],slot,1];
     const start=root?[...a,.12]:geo.get(a[0]).holes[slot],b=repeated(nodes[level+1],j,count,[0,0]);
@@ -63,11 +73,25 @@ function assembleBloom(kind,depth,w,h,pal){
    const ks=[0,1,2,3,4,5,6].filter(k=>L[k]+1e-6>=reach);
    if(!ks.length)return null;
    const near=ks.filter(k=>L[k]<reach+1.95&&k!==ray.k);
+   if(strength||radius<=6){
+    const shortest=Math.min(...paths.map(q=>q.span));
+    const eligible=ks.filter(k=>L[k]*.64<=shortest);
+    if(!eligible.length&&shortest>=L[4]*.85*.64&&reach<=L[4])near.splice(0,near.length,4);
+    if(eligible.length){
+     const width=[5,3.51,3.83,2.8,3.9,3.48,4.46];
+     const want=[0,3,4,4.8][strength];
+     const ranked=eligible.map(k=>({k,score:Math.abs(width[k]-want)+Math.random()*1.4+(k===ray.k?.45:0)})).sort((a,b)=>a.score-b.score);
+     near.splice(0,near.length,ranked[0].k)
+    }
+   }
    const k=choose(near.length?near:ks),inv=Math.random()<.33;
+   const minSpan=Math.min(...paths.map(q=>q.span));
+   const scale=Math.min(1,Math.floor(minSpan/.64/L[k]*100)/100);
+   if(scale<.85||scale*L[k]<reach-1e-6)return null;
    ray.k=k;groupId++;
    ray.ids=paths.map(({a,b})=>{
     const id=d.parts.length+1;
-    d.parts.push({a,b,id,k,inv,role,group:groupId,color:palettes[pal][role]});return id
+    d.parts.push({a,b,id,k,inv,role,group:groupId,color:palettes[pal][role],...(scale<1?{scale}:{})});return id
    })
   }
  }
@@ -80,7 +104,7 @@ function makeRoll(prefs){
  let d=null;
  if(!prefs.kind&&!prefs.levels){
   for(let j=0;j<12;j++){
-   const t=newBloom(w,h,pal,doc.sourceForm??doc.form);
+   const t=newBloom(w,h,pal,doc.sourceForm??doc.form,prefs.fullness??roundLevel);
    Object.assign(t,{size:w,rows:h,design:doc.design});
    if(fitToBoard(t)){d=t;break}
   }
@@ -88,7 +112,7 @@ function makeRoll(prefs){
  if(!d){
   const levels=prefs.levels?[prefs.levels]:shuffle([1,2,3]),kinds=prefs.kind?[prefs.kind]:shuffle([1,2,3,4]);
   outer:for(const level of levels)for(const kind of kinds)for(let j=0;j<14;j++){
-   d=assembleBloom(kind,level,w,h,pal);if(d)break outer
+   d=assembleBloom(kind,level,w,h,pal,prefs.fullness??roundLevel);if(d)break outer
   }
  }
  if(!d)return null;
@@ -113,17 +137,17 @@ function rollFlower(){
  setArtwork(d)
 }
 function bloomSettings(){
- const prefs={...bloomPrefs};let sample=null;
+ const prefs={...bloomPrefs,fullness:roundLevel};let sample=null;
  function buttons(list,key){
   return list.map((label,i)=>'<button data-'+key+'="'+i+'">'+label+'</button>').join('')
  }
  dialog('随机一朵','<div class="arrange bloom"><div class="sample"><canvas id="rollPreview" width="800" height="800" aria-label="随机花形预览"></canvas><p id="rollNote" role="status"></p></div>'+
- '<div class="bloomOpts"><h3>成型方式</h3><div class="molds">'+buttons(formations,'mold')+'</div>'+
+ '<div class="bloomOpts"><h3>圆满度</h3>'+roundButtons(prefs.fullness,'fullness')+'<h3>成型方式</h3><div class="molds">'+buttons(formations,'mold')+'</div>'+
  '<h3>花瓣层数</h3><div class="molds depth">'+buttons(layerNames,'depth')+'</div><p class="explainDepth">从底板往上数叠插层数，花心单独计算。</p><button class="text" id="rollResize" hidden>调整底板大小</button>'+
  '<label><input type="checkbox" id="keepInks">沿用当前配色</label><button id="rollAgain" class="outlined">'+ico('Dices')+'再随机一朵</button>'+
  '<div class="actions"><button class="text" id="rollReset">恢复随机</button><button class="outlined" data-act="close">取消</button><button class="primary" id="rollUse">使用这朵</button></div></div></div>',true);
  function refresh(){
-  for(const [field,key] of [['mold','kind'],['depth','levels']])for(const b of all('[data-'+field+']')){
+  for(const [field,key] of [['mold','kind'],['depth','levels'],['fullness','fullness']])for(const b of all('[data-'+field+']')){
    const on=+b.dataset[field]===prefs[key];b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
    b.onclick=()=>{prefs[key]=+b.dataset[field];refresh()}
   }
@@ -141,7 +165,7 @@ function bloomSettings(){
  $('#rollReset').onclick=()=>{Object.assign(prefs,{levels:0,kind:0,keep:false});refresh()};
  $('#rollUse').onclick=()=>{
   if(!sample)return;
-  bloomPrefs={...prefs};try{localStorage.setItem(bloomKey,JSON.stringify(prefs))}catch{}
+  setRoundLevel(prefs.fullness);bloomPrefs={kind:prefs.kind,levels:prefs.levels,keep:prefs.keep};try{localStorage.setItem(bloomKey,JSON.stringify(prefs))}catch{}
   syncBloomControls();modal.close();setArtwork(sample)
  };
  refresh()

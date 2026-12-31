@@ -184,8 +184,8 @@ function layerRecipe(job){
  const counts=[...new Set([...job.pattern].flatMap((v,i)=>job.grid[i]==='0'?[]:[v==='1'?job.flower:job.base]))].sort((a,b)=>a-b);
  return '共 '+counts.join(' / ')+' 层，首层 '+measure(job.first)+'，其余 '+measure(job.step)+'。'
 }
-function downloadRelief(job){
- const {pts,faces}=reliefTriangles(job),size=faces.length/3;
+function downloadRelief(job,filename,mesh){
+ const {pts,faces}=mesh||reliefTriangles(job),size=faces.length/3;
  const file=new DataView(new ArrayBuffer(84+size*50));file.setUint32(80,size,true);
  for(let i=0,off=84;i<faces.length;i+=3,off+=50){
   const a=pts[faces[i]],b=pts[faces[i+1]],c=pts[faces[i+2]];
@@ -194,6 +194,6 @@ function downloadRelief(job){
   if(!len)throw Error('轮廓存在重合点，请调整孔形。');
   for(const [j,p] of [normal.map(v=>v/len),a,b,c].entries())for(let k=0;k<3;k++)file.setFloat32(off+12*j+4*k,p[k],true)
  }
- const a=document.createElement('a');a.download='相生-底板-首层'+(job.first/100).toFixed(2)+'-层高'+(job.step/100).toFixed(2)+'.stl';
+ const a=document.createElement('a');a.download=filename||'相生-底板-首层'+(job.first/100).toFixed(2)+'-层高'+(job.step/100).toFixed(2)+'.stl';
  a.href=URL.createObjectURL(new Blob([file],{type:'model/stl'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }

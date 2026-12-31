@@ -14,7 +14,7 @@ const palettes=[
 ];
 const clamp=(n,a,b)=>Math.max(a,Math.min(n,b)), dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]), turn=([x,y],n=1)=>n?turn([-y,x],n-1):[x,y];
 const axis=[[1,0],[-1,0]],add=(a,b)=>[a[0]+b[0],a[1]+b[1]], copy=o=>JSON.parse(JSON.stringify(o));
-function template(i,pal=0){
+function originalTemplate(i,pal=0){
  let parts=[],groups=new Map(),next=1,plan=forms[i];
  const put=(k,a,b,inv,code,role)=>{
   let group=groups.get(code);if(!group){group=groups.size+1;groups.set(code,group)}

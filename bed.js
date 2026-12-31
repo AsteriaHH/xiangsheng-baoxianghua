@@ -156,7 +156,7 @@ function drawnHeart(o,studs){
  const roots=[];
  if(studs){
   const profile=[[.72,.50,1.55,.62],[.88,.57,1.48,.62],[1.30,.57,1.48,.62],[1.40,.57,1.61,.62],
-    [2.12,.57,2.36,.62],[2.28,.57,2.36,.62],[3.09,.43,1.23,.52],[3.20,.43,1.22,.52]];
+    [2.12,.57,2.50,.62],[2.28,.57,2.50,.62],[3.09,.43,1.23,.52],[3.20,.43,1.22,.52]];
   const art=sketches[o.k-12],dx=art.width/(art.w-6),dy=art.length/(art.h-5);
   // Select a rectangle of complete grid cells around each foot. Replace
   // only those top triangles; never bury separate solids in the base.
@@ -212,8 +212,13 @@ function plateTriangles({key,o}){
  const bytes=Uint8Array.from(atob(bedParts[key][2]),ch=>ch.charCodeAt(0)),v=new DataView(bytes.buffer);
  const nv=v.getUint16(0,true),nt=v.getUint16(2,true),pts=[],faces=[];
  for(let i=0;i<nv;i++){
-  const at=4+12*i,[u,w]=flatPoint(o,v.getFloat32(at,true),v.getFloat32(at+4,true));
-  pts.push([u,w,v.getFloat32(at+8,true)+bedParts[key][0][2]/2])
+  const at=4+12*i,x=v.getFloat32(at,true),y=v.getFloat32(at+4,true),z=v.getFloat32(at+8,true)+bedParts[key][0][2]/2;
+  const [u,w]=flatPoint(o,x,y);
+  // The catalogue mesh has 4.72 mm split heads. Expand only the two lip
+  // rings; keep the shank, slit, pilot, height and centre spacing unchanged.
+  if(key[0]==='H'&&(Math.abs(z-2.12)<.001||Math.abs(z-2.28)<.001)&&Math.abs(Math.abs(Math.abs(x)-PITCH)-2.36)<.001){
+   const axis=Math.sign(x)*PITCH;pts.push([axis+Math.sign(x-axis)*2.50,w,z])
+  }else pts.push([u,w,z])
  }
  for(let i=0;i<3*nt;i++)faces.push(v.getUint16(4+12*nv+2*i,true));
  return {pts,faces}
@@ -239,7 +244,7 @@ function downloadPlate(layout,number){
    }
    offset+=2
   }
-  const label=layout.every(t=>t.o.k>=7)?'花心-'+(layout[0].key[0]==='H'?'双导塞':'平背'):layout.every(t=>t.o.k<7)?'花瓣':'插片';
+  const label=layout.every(t=>t.o.k>=7)?'花心-'+(layout[0].key[0]==='H'?'加宽双导塞5mm':'平背'):layout.every(t=>t.o.k<7)?'花瓣':'插片';
   const a=document.createElement('a');a.download='相生-'+label+'-第'+number+'盘.stl';
   a.href=URL.createObjectURL(new Blob([file],{type:'model/stl'}));document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
  }catch(e){

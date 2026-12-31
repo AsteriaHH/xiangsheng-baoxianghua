@@ -184,7 +184,10 @@ function renderSpace(cv,doc,opt={}){
  if(opt.studio)opt.studio(mem);
  ctx.setTransform(1,0,0,1,0,0);ctx.putImageData(mem.img,0,0);
  if(opt.bg){ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=opt.bg;ctx.fillRect(0,0,w,h);ctx.restore()}
- return {geo,dx,dy,unit,portPixel(o,j){
+ return {geo,dx,dy,unit,guidePixel(x,y){
+  x-=center[0];y-=center[1];
+  return [dx+unit*(x*ax+y*ay-center[2]*az),dy-unit*(x*bx+y*by-center[2]*bz)]
+ },portPixel(o,j){
   const t=portFractions(o)[j],p=o.coord(t,portOffset(o,j));
   const x=p[0]-center[0],y=p[1]-center[1],zz=p[2]+clearance.get(o.id)(t)-center[2];
   return [dx+unit*(x*ax+y*ay+zz*az),dy-unit*(x*bx+y*by+zz*bz)]

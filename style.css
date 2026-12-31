@@ -1185,3 +1185,55 @@ nav [data-act=delete]:hover:not(:disabled){color:#a94966;background:#fff0f4}
  .heightPick{flex-wrap:wrap}
  .heightPick label{flex-direction:column;flex:auto}
 }
+/* Composition controls share one row with measuring and assembly. */
+.guideRing{display:none}
+.roundBar,.roundChoices{display:flex;align-items:center;justify-content:center}
+.roundBar{flex:none;gap:5px;padding:5px 5px 3px;color:#685779;flex-wrap:wrap}
+.roundName{font-size:.8rem;font-weight:500;margin-right:2px}
+.roundBar button,.roundChoices button{font-size:.83rem;gap:4px;padding:0 9px;height:30px;border-radius:8px}
+.roundBar>button{background:#ffffffb8;border:1px solid #e9e2f0}
+.roundBar svg{width:15px;height:15px}
+.roundBar [aria-pressed=true],.roundBar .on,.roundChoices button[aria-pressed=true]{background:#eadff6;color:#68428e;font-weight:600}
+.roundChoices{border:1px solid #e6deec;background:#ffffffd6;padding:2px;border-radius:11px}
+.roundChoices button{flex:1;color:#675c75;height:27px}
+.bloomOpts .roundChoices button,#dialogBody>.roundChoices button{height:34px}
+#dialogBody>.roundChoices{margin:0 auto 16px;max-width:450px;background:#f8f6fb}
+.roundCheck canvas,.roundEdit canvas,.join canvas{width:100%;display:block;max-width:100%;aspect-ratio:1;border-radius:14px}
+.roundCheck p,.roundEdit p,#joinInfo p{color:var(--dim);font-size:.88rem;line-height:1.62;margin:10px 0}
+.roundScope.molds{grid-template-columns:1fr 1fr}
+.roundEdit .compare,#joinViews{display:flex;margin:9px auto;width:fit-content}
+.roundEdit label,.roundCheck label,.join label{display:flex;align-items:center;gap:6px;font-size:.9rem;margin:14px 0}
+.roundEdit input,.roundCheck input,.join input{accent-color:var(--accent)}
+.roundCheck .checkLegend{font-weight:600;color:var(--ink)}
+.checkLegend i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#3879b6;margin-right:6px}
+.checkLegend i+i{background:#9556a0}
+.seamEntry{height:36px;width:100%;margin-bottom:12px}
+#joinCounts{display:flex;gap:15px}
+#joinCounts label{flex:1;white-space:nowrap}
+#joinCounts select{min-width:0;flex:1;padding:6px;border-radius:8px;color:var(--ink);background:#faf8fc;border:1px solid var(--bd)}
+#joinFiles{display:grid;gap:4px}
+#joinFiles button{min-height:34px;font-size:.85rem}
+#joinInfo .warn{color:#a34d50}
+#joinSave{display:flex;margin:8px auto}
+@container(max-width:682px){
+ .roundName{display:none}
+ .roundBar{gap:3px}
+ .roundBar button{font-size:.78rem;padding-inline:6px}
+ .roundBar button[data-act=join] span{display:none}
+}
+@container(max-width:515px){
+ .roundBar button{padding-inline:5px;gap:1px;font-size:.74rem;height:28px}
+ .roundBar .roundChoices button{height:24px}
+ .roundBar [data-act=roundTidy] svg,.roundBar [data-act=guide] span{display:none}
+}
+@container(max-width:365px){
+ .roundBar{padding-inline:1px;gap:2px}
+ .roundBar button{font-size:.71rem;padding-inline:3px}
+}
+@media(max-width:740px){
+ .roundCheck canvas,.roundEdit canvas,.join canvas{max-height:28dvh;width:auto;margin:auto}
+ .roundEdit .actions,.join .actions{flex-wrap:wrap}
+ .bloomOpts .roundChoices button{height:29px}
+ .roundEdit .actions button,.join .actions button{font-size:.85rem}
+}
+

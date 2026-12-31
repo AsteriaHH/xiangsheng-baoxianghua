@@ -56,7 +56,7 @@ function remixAtCenters(units,opts){
   const space=Math.min(...batch.map(room)),color=choose([0,1,2,3,4,5]);let success=false;
   for(let attempt=0;attempt<32;attempt++){
    const n=Math.max(9,space-2*Math.floor(attempt/5));
-   const d=opts.kind||opts.levels?assembleBloom(opts.kind||choose([1,2,3,4]),opts.levels||choose([1,2,3]),n,n,color):newBloom(n,n,color);
+   const d=opts.kind||opts.levels?assembleBloom(opts.kind||choose([1,2,3,4]),opts.levels||choose([1,2,3]),n,n,color,opts.fullness??roundLevel,true):newBloom(n,n,color,-1,opts.fullness??roundLevel);
    if(!d||!validArt(d.parts))continue;
    const center=d.parts.find(o=>o.k>=7).a;slide(d.parts,-center[0],-center[1]);
    if(batch.some(u=>u.items.length===d.parts.length&&u.items.every((o,i)=>o.k===d.parts[i].k&&o.inv===d.parts[i].inv)))continue;
@@ -83,17 +83,17 @@ function remixAtCenters(units,opts){
 function switchFlowers(){
  const units=textileUnits();
  if(!units.length){rollFlower();return}
- const opts={scope:0,target:current()?.unitId||units[0].id,keep:true,kind:bloomPrefs.kind,levels:bloomPrefs.levels};
+ const opts={scope:0,fullness:roundLevel,target:current()?.unitId||units[0].id,keep:true,kind:bloomPrefs.kind,levels:bloomPrefs.levels};
  if(!units.some(q=>q.id===opts.target))opts.target=units[0].id;
  const list=(key,choices)=>choices.map((t,i)=>'<button data-'+key+'="'+i+'">'+t+'</button>').join('');
  dialog('面料 · 随机换花','<div class="arrange bloom remix"><div class="sample"><canvas id="remixBoard" width="940" height="940" aria-label="面料预览，点一朵花单独替换"></canvas><p id="fabricStatus"></p></div>'+
  '<div class="bloomOpts"><h3>更换范围</h3><div class="molds scope">'+list('scope',['每朵随机','只换一朵','全部同款'])+'</div>'+
- '<h3>成型方式</h3><div class="molds">'+list('kind',formations)+'</div><h3>花瓣层数</h3><div class="molds depth">'+list('levels',layerNames)+'</div>'+
+ '<h3>圆满度</h3>'+roundButtons(opts.fullness,'fullness')+'<h3>成型方式</h3><div class="molds">'+list('kind',formations)+'</div><h3>花瓣层数</h3><div class="molds depth">'+list('levels',layerNames)+'</div>'+
  '<p id="remixHint" role="status"></p><label><input id="preserveColor" type="checkbox" checked>沿用各朵配色</label>'+
  '<div class="actions"><button class="text" id="reshuffle">'+ico('Dices')+'换一版</button><button data-act="close" class="outlined">取消</button><button class="primary" id="takeRemix">应用换花</button></div></div></div>',true);
  const canvas=$('#remixBoard');let result,view;
  function change(){
-  for(const key of ['scope','kind','levels'])for(const b of all('[data-'+key+']')){
+  for(const key of ['scope','kind','levels','fullness'])for(const b of all('[data-'+key+']')){
    const on=opts[key]===+b.dataset[key];b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
    b.onclick=()=>{opts[key]=+b.dataset[key];change()}
   }
@@ -119,7 +119,7 @@ function switchFlowers(){
  $('#reshuffle').onclick=change;
  $('#takeRemix').onclick=()=>{
   if(!result.next)return;
-  modal.close();setArtwork(result.next,true);
+  setRoundLevel(opts.fullness);modal.close();setArtwork(result.next,true);
   if(opts.scope===1){pick(doc.parts.find(o=>o.unitId===opts.target));update(false)}
   msg('已更换 '+result.count+' 朵，花心位置不变')
  };

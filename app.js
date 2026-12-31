@@ -48,7 +48,7 @@ function update(save=true){
  $('#empty').hidden=edit||doc.parts.length>0;
  $('.guideRing').hidden=edit||base||zoom!==1||tilt||pan.some(Boolean)||!doc.parts.length;
  el('showPorts').disabled=!doc.parts.some(o=>o.k<7);
- syncFabric();
+ syncFabric();syncRound();
  const marking=edit||base&&!tilt&&showMarks;
  $('#holeKey').hidden=!edit&&(!base||tilt);
  $('#usedKey').textContent=(marking?'已占 ':'显示占孔 ')+new Set(plateAnchors(doc.parts).map(p=>p.join())).size+' / '+availableCount(doc);
@@ -210,7 +210,7 @@ function deleteMenu(){
  select(group&&choices.find(c=>c.key==='group')||choices[0])
 }
 function loadForm(i,palette){
- remember();let prev=doc;doc=template(i,palette);doc.board=prev.board;doc.design=prev.design;doc.size=prev.size;doc.rows=nRows(prev);
+ remember();let prev=doc;doc=template(i,palette);doc.board=prev.board;doc.design=prev.design;doc.join=prev.join;doc.size=prev.size;doc.rows=nRows(prev);
  if(!fitToBoard(doc)){if(!expandForArt(doc)){doc=prev;stack.pop();msg("请先换底板外形");return}msg('已调大底板以容纳模板 · '+measure(doc))}pset=Math.floor(doc.pal/3);
  pick(doc.parts[0]);group=true;tilt=base=false;sym=1;resetView();cancel();mode='view';modal.close();update()
 }
@@ -294,6 +294,7 @@ function draw(){
  }else if(editing)layer=editorBackdrop(cv,w,h,opt);
  else layer=render(cv,scene,opt);
  stage=null;
+ if(!editing)guideRings(cv,layer,scene,selected);
  if(opt.base&&!opt.tilt&&zoom===1&&!pan.some(Boolean))dimensions(cv.getContext('2d'),doc,layer,w,h,dpr);
  if(!editing){
   if(sizing)return;
@@ -312,6 +313,7 @@ function draw(){
  function at(p,fn){ctx.save();ctx.translate(p[0],-p[1]);fn();ctx.restore()}
  function dot(p,r,c){at(p,()=>{ctx.beginPath();ctx.arc(0,0,r,0,2*Math.PI);ctx.fillStyle=c;ctx.fill();ctx.lineWidth=.055;ctx.strokeStyle='#fff';ctx.stroke()})}
  ctx.save();ctx.globalAlpha=.24;ctx.fillStyle='#fffcff';ctx.fillRect(-100,-100,200,200);ctx.restore();
+ guideRings(cv,layer,scene,selected);
  paintHoles(ctx);
  if(isSetMove()){drawSetMove(ctx,dot);explainHole(hover);return}
  if(pickingCenter)for(const c of doc.parts.filter(o=>o.k>=7))drawPivot(ctx,c.a,true);
@@ -384,7 +386,7 @@ function boardColors(){
  all('[data-board]').forEach(b=>b.onclick=()=>apply(b.dataset.board));$('#boardInput').onchange=e=>apply(e.target.value)
 }
 function showHelp(){
- dialog('使用说明','<h3>随机花形与面料</h3><p>点「随机一朵」直接生成单花，空板也可以用。已有排花时会切回单花，点撤销可恢复排布。旁边的调节按钮可选成型方式和花瓣层数。直接扣在板上算第一层，扣在第一层花瓣上算第二层，花心单独计算。确认后再次随机会沿用条件。「面料排花」可选行列、错行、环形或散点，自定数量与间距。排好后点「随机换花」，可换一朵、每朵随机或全部同款。换花时保留原来的花心位置。排好后可继续编辑每一片，点「返回单花」取回原花。顶部尺寸按钮可设置宽高。「底板设计」可选面料激光开孔或 3D 打印单色 TPU。导出时可下载 1∶1 的面料孔位 SVG。选择 TPU 后，在「暗花层数」设置首层和其余层高，分别调节底面和花纹的总层数。可套用纹样、拓印画布上的花形或手绘，厚薄差会写入底板模型。层数含首层，实物深浅取决于耗材，建议先做小样。选「设计孔形」可拖动单孔轮廓，选「绘制孔位」可点按或拖动开孔、封孔。豆沙粉短横表示已占孔。改过孔形需先试扣。</p><h3>花形拆分与规整</h3><p>花心、主瓣单元和辅饰单元可分开查看和换色。主瓣与辅饰共用片型，在「花形拆分」能互换归类。「规整」按同款和层次调整朝向与跨度，先看预览再应用。</p><h3>从一朵花开始</h3><p>选一款花形，点花瓣或花心，再从插片库换样式。选「单片」只改一片，选「整组」可同时修改同组的花瓣。换短片时会提示就近调整的落点。</p><h3>自由选孔</h3><p>新建空板，或切到「自由选孔」继续添加。选好插片和颜色，依次点两端的孔。雾蓝圆点是可用的底板孔，金色加号是可用的花瓣孔。灰色表示当前不可选，豆沙粉短横线表示已占孔，紫色标出起孔。点粉色已占孔可以直接改孔。花瓣保留另一端，花心按原间距一起移动。孔位密集时，手机上先点一下放大，再点孔选择。顶部「删除」可选单片、整组、排花中的一朵或全部。全部删除会保留底板和孔位，点撤销可恢复。顶部「重置」可重新选孔或恢复初始示例。显示底板时可点占孔统计查看，标记不会出现在导出图中。单片模式可选任意空孔起步。效果预览中选一片花瓣，点「一键放射」自动补圈，箭头打开设置。自由选孔中点「单片 / 放射」自选瓣数，中心可选板中心、自选中心或花心为中心。多枚花心时，点预览中的一枚来切换，检查整圈后确认。放花心时，点中心即可占用左右两孔。安装时先将一侧导头穿入，再对准另一侧按入。</p><h3>叠插和配色</h3><p>画布下方的缩略图从左到右显示上层到下层，可拖动排序。点缩略图选中被挡住的单片，点「压到上面」或「移到下面」调整显示顺序。相扣的两层会同时互换扣合位置。「对调」会把实际叠插的两片在各自位置上互换，孔距不够时就近找孔。点「花瓣孔」显示孔位，或选中花瓣点「加上片」。在自由选孔里点「只选花瓣孔」可隐藏底板孔。金色加号标出每片前后的两个圆角长孔。两端都能选花瓣孔或底板孔，按高度和片长判断能否够到。新花瓣上还能接着叠插。「上下组合」可互换上下片。回到「效果预览」可单独调色，也可整花换色。在「色彩搭配」里输入风格，如「低饱和莫兰迪，不要粉色」，按回车或点「推荐」，比较三种效果后再应用。推荐在本机按关键词匹配，会保留每片的不透明度。点画布下方的花瓣数量可查每片孔位，也可改孔。</p><h3>查看与保存</h3><p>选中花瓣或花心后，点「尺寸」调整单片或整组。点「打印板」比较组装、底板和插片在拓竹 X2D 上的大小。想单打一枚花心，在花心库点「单独打印花心」，从打印范围选款，下载 STL。要打印画布上的所有花心，在「3D 打印」的「花瓣与花心」中选「只打花心」。自绘花心和缩放件用 STL，按原比例导入切片软件试扣。在平面预览选「整组」再拖动，可平移整组。「移位」和孔位清单中的「改孔」均可切换单片或整组。整组改孔时，按紫色参考片选起孔和末端，各片会按朝向同步调整。选「沿用起孔」只改末端。平移会带上连接的上片，移动上片时则保留原有叠插孔。确认后可撤销。3D 视图里拖动可旋转，滚轮或双指可缩放。作品自动保存在当前浏览器，可导出高清 PNG。手绘稿可从插片库底部导入，原图留在本机。3D 预览模拟拱度与压叠，未绘制背面扣翼。选孔校验跨度与占位，实际扣合与碰撞请以试打为准。</p>')
+ dialog('使用说明','<h3>圆满度与拼接</h3><p>自由保留原版，疏朗留出瓣缝，均衡收拢轮廓，饱满增加叠饰。在已创作的花上可先比较再规整，手动选孔不受限制。辅助线跟随花心，不会导出。查孔检查实际开孔、跨度与遮挡。面料拼接可选背带或穿绳。</p><h3>随机花形与面料</h3><p>点「随机一朵」直接生成单花，空板也可以用。已有排花时会切回单花，点撤销可恢复排布。旁边的调节按钮可选成型方式和花瓣层数。直接扣在板上算第一层，扣在第一层花瓣上算第二层，花心单独计算。确认后再次随机会沿用条件。「面料排花」可选行列、错行、环形或散点，自定数量与间距。排好后点「随机换花」，可换一朵、每朵随机或全部同款。换花时保留原来的花心位置。排好后可继续编辑每一片，点「返回单花」取回原花。顶部尺寸按钮可设置宽高。「底板设计」可选面料激光开孔或 3D 打印单色 TPU。导出时可下载 1∶1 的面料孔位 SVG。选择 TPU 后，在「暗花层数」设置首层和其余层高，分别调节底面和花纹的总层数。可套用纹样、拓印画布上的花形或手绘，厚薄差会写入底板模型。层数含首层，实物深浅取决于耗材，建议先做小样。选「设计孔形」可拖动单孔轮廓，选「绘制孔位」可点按或拖动开孔、封孔。豆沙粉短横表示已占孔。改过孔形需先试扣。</p><h3>花形拆分与规整</h3><p>花心、主瓣单元和辅饰单元可分开查看和换色。主瓣与辅饰共用片型，在「花形拆分」能互换归类。「规整」按同款和层次调整朝向与跨度，先看预览再应用。</p><h3>从一朵花开始</h3><p>选一款花形，点花瓣或花心，再从插片库换样式。选「单片」只改一片，选「整组」可同时修改同组的花瓣。换短片时会提示就近调整的落点。</p><h3>自由选孔</h3><p>新建空板，或切到「自由选孔」继续添加。选好插片和颜色，依次点两端的孔。雾蓝圆点是可用的底板孔，金色加号是可用的花瓣孔。灰色表示当前不可选，豆沙粉短横线表示已占孔，紫色标出起孔。点粉色已占孔可以直接改孔。花瓣保留另一端，花心按原间距一起移动。孔位密集时，手机上先点一下放大，再点孔选择。顶部「删除」可选单片、整组、排花中的一朵或全部。全部删除会保留底板和孔位，点撤销可恢复。顶部「重置」可重新选孔或恢复初始示例。显示底板时可点占孔统计查看，标记不会出现在导出图中。单片模式可选任意空孔起步。效果预览中选一片花瓣，点「一键放射」自动补圈，箭头打开设置。自由选孔中点「单片 / 放射」自选瓣数，中心可选板中心、自选中心或花心为中心。多枚花心时，点预览中的一枚来切换，检查整圈后确认。放花心时，点中心即可占用左右两孔。安装时先将一侧导头穿入，再对准另一侧按入。</p><h3>叠插和配色</h3><p>画布下方的缩略图从左到右显示上层到下层，可拖动排序。点缩略图选中被挡住的单片，点「压到上面」或「移到下面」调整显示顺序。相扣的两层会同时互换扣合位置。「对调」会把实际叠插的两片在各自位置上互换，孔距不够时就近找孔。点「花瓣孔」显示孔位，或选中花瓣点「加上片」。在自由选孔里点「只选花瓣孔」可隐藏底板孔。金色加号标出每片前后的两个圆角长孔。两端都能选花瓣孔或底板孔，按高度和片长判断能否够到。新花瓣上还能接着叠插。「上下组合」可互换上下片。回到「效果预览」可单独调色，也可整花换色。在「色彩搭配」里输入风格，如「低饱和莫兰迪，不要粉色」，按回车或点「推荐」，比较三种效果后再应用。推荐在本机按关键词匹配，会保留每片的不透明度。点画布下方的花瓣数量可查每片孔位，也可改孔。</p><h3>查看与保存</h3><p>选中花瓣或花心后，点「尺寸」调整单片或整组。点「打印板」比较组装、底板和插片在拓竹 X2D 上的大小。想单打一枚花心，在花心库点「单独打印花心」，从打印范围选款，下载 STL。要打印画布上的所有花心，在「3D 打印」的「花瓣与花心」中选「只打花心」。自绘花心和缩放件用 STL，按原比例导入切片软件试扣。在平面预览选「整组」再拖动，可平移整组。「移位」和孔位清单中的「改孔」均可切换单片或整组。整组改孔时，按紫色参考片选起孔和末端，各片会按朝向同步调整。选「沿用起孔」只改末端。平移会带上连接的上片，移动上片时则保留原有叠插孔。确认后可撤销。3D 视图里拖动可旋转，滚轮或双指可缩放。作品自动保存在当前浏览器，可导出高清 PNG。手绘稿可从插片库底部导入，原图留在本机。3D 预览模拟拱度与压叠，未绘制背面扣翼。选孔校验跨度与占位，实际扣合与碰撞请以试打为准。</p>')
 }
 function exportArt(){
  if(!doc.parts.length&&!base&&mode!=='grid'){msg('先添加插片再导出');return}
@@ -409,7 +411,7 @@ function thumbs(container,ids){
  container.innerHTML=ids.map((i,j)=>'<button data-previewpal="'+(j%6)+'" data-template="'+i+'" class="'+(doc.form===i?'on':'')+'"><canvas width="246" height="246"></canvas>'+forms[i].id+tick+'</button>').join('');
  container.querySelectorAll('canvas').forEach((c,j)=>{let i=ids[j];render(c,template(i,[0,1,2,3,4,5][j%6]),{fine:false,fit:.89})})
 }
-function gallery(){dialog('花形模板 · 36 款','<div class="tiles"></div>',true);thumbs($('.tiles'),forms.map((f,i)=>i))}
+function gallery(){dialog('花形模板 · 36 款',roundButtons(roundLevel,'galleryround')+'<div class="tiles"></div>',true);all('[data-galleryround]').forEach(b=>b.onclick=()=>{setRoundLevel(+b.dataset.galleryround);gallery()});thumbs($('.tiles'),forms.map((f,i)=>i))}
 function magnify(f,x=cv.width*.5,y=cv.height*.5){
  let nz=clamp(zoom*f,.45,mode==='grid'?16:9),s=nz/zoom;
  pan=[(x-cv.width*.5)*(1-s)+pan[0]*s,(y-cv.height*.5)*(1-s)+pan[1]*s];zoom=nz;
@@ -417,6 +419,10 @@ function magnify(f,x=cv.width*.5,y=cv.height*.5){
 }
 function runAction(a){
  switch(a){
+  case 'guide':roundGuides=!roundGuides;saveRound();syncRound();redraw();if(roundGuides)msg('从内到外 · 花心圈、内瓣圈、外缘圈');return;
+  case 'roundTidy':roundMenu();return;
+  case 'audit':checkRoundHoles();return;
+  case 'join':joinMenu();return;
   case 'showPorts':showPorts=!showPorts;portHover=null;if(showPorts)msg('点金色 ＋ 叠插，点粉色 − 直接改孔');break;
   case 'targetSlots':togglePortFilter('petal');return;
   case 'targetBoard':togglePortFilter('board');return;
@@ -493,7 +499,8 @@ modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundin
 document.addEventListener('click',e=>{
  let b=e.target.closest('button');if(!b||b.disabled)return;
  let d=b.dataset;
- if(d.act)runAction(d.act);
+ if(d.roundpick!=null)chooseRound(+d.roundpick);
+ else if(d.act)runAction(d.act);
  else if(d.part!=null)selectPart(+d.part);
  else if(d.template!=null)loadForm(+d.template,+d.previewpal);
  else if(d.color)setColor(d.color);
@@ -593,7 +600,7 @@ window.addEventListener('keydown',e=>{
  else if((e.key==='Delete'||e.key==='Backspace')&&mode==='view'&&current()){e.preventDefault();drop()}
 });
 $('#moodForm').onsubmit=e=>{e.preventDefault();suggestStyles()};
-syncBloomControls();setupSketch();thumbs($('#presets'),[22,6,34,7,29,19]);
+$('#roundSelect').innerHTML=roundButtons(roundLevel);syncBloomControls();setupSketch();thumbs($('#presets'),[22,6,34,7,29,19]);
 new ResizeObserver(redraw).observe(cv);update(false);
 function positionName(p){
  let box=boardBounds(doc);
